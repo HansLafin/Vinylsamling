@@ -10,7 +10,8 @@ import { StackProvider, useStack, type View } from './stack';
 import { CollectionTab } from './CollectionTab';
 import { EditRecord, RecordDetail } from './RecordDetail';
 import { ComparePanel, FriendPage, MyProfile } from './Friends';
-import { FotaTab, GuiderTab, LaterTab } from './OtherTabs';
+import { FotaTab, GuiderTab } from './OtherTabs';
+import { ButikerTab } from './ButikerTab';
 import { ImportPanel } from './Import';
 import { AppUiCtx, type AppUi, type Tab } from './appui';
 
@@ -103,7 +104,7 @@ function Shell() {
               </StackProvider>
               <StackProvider>
                 <Pane active={tab === 'butiker'}>
-                  <LaterTab title="Butiker" step={7} text="Karta med skivbutiker och skivmässor i hela Sverige." />
+                  <ButikerTab active={tab === 'butiker'} />
                 </Pane>
               </StackProvider>
               <StackProvider>
