@@ -90,3 +90,18 @@ export function townPos(hometown: string | null | undefined): [number, number] |
   const k = (hometown ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
   return TOWNS[k] ?? null;
 }
+
+/** Hämta alla butiker från Overpass, direkt från telefonen. Tomt svar räknas som fel. */
+export async function fetchShops(f: (u: string, i?: RequestInit) => Promise<Response>): Promise<Shop[]> {
+  const r = await f('https://overpass-api.de/api/interpreter', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'data=' + encodeURIComponent(OVERPASS_QUERY),
+  });
+  if (r.status === 429 || r.status === 504) throw new Error('Kartdatabasen är upptagen just nu. Försök igen om en stund.');
+  if (!r.ok) throw new Error('Butikerna kunde inte hämtas just nu.');
+  const d = (await r.json()) as { elements?: OsmEl[] };
+  const shops = parseShops(d.elements ?? []);
+  if (!shops.length) throw new Error('Butikerna kunde inte hämtas just nu. Försök igen senare.');
+  return shops;
+}
