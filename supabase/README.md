@@ -32,6 +32,19 @@ Migrationerna i `migrations/` är redan inlagda i projektet.
 - `rpc('remove_friend')` stänger av vännen direkt. Radering av konto/data görs senare av en serverfunktion.
 - **Första kontot (Hans, admin)** skapas med en engångs-admin-kod som läggs in när inloggningssidan finns.
 
+## Serverfunktioner (Edge Functions, verify_jwt av – de kontrollerar själva)
+Anropas med `supabase.functions.invoke(namn, { body })`. Inloggad användares token skickas automatiskt.
+- `accept-invite` – `{ code, name, email, password }`. Skapar vännens konto direkt (bekräftad e-post,
+  inget mejl). Koden kontrolleras av triggern. Därefter `signInWithPassword`.
+- `delete-account` – `{ confirm: "RADERA" }`. Raderar den inloggades filer och konto (cascade).
+  Administratören kan inte radera sig själv här.
+- `delete-friend` – `{ friend_id, confirm: "RADERA" }`. Bara admin, och bara efter `rpc('remove_friend')`.
+- `rpc('export_my_data')` – all egen data som JSON (RLS, bara egna rader). CSV görs i appen.
+
+## Inloggning
+E-post + lösenord (`signInWithPassword`) i appen. Mejllänk finns kvar som reserv men begränsas av
+Supabase inbyggda mejl (bara teammedlemmar, få mejl per timme).
+
 ## Kvar innan live
 - Egen SMTP (Supabase standard-e-post skickar bara till teammedlemmar, max några mejl i timmen).
 - Passkeys (Face ID): slås på under Authentication → Passkeys när appens domän finns. Experimentellt i supabase-js.
