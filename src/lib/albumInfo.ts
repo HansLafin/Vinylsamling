@@ -10,7 +10,8 @@ export interface AlbumInfo {
   spotifyAlbumId: string | null;
 }
 
-const KEY = 'vinylsamling.album.v1';
+// v2: v1 kunde innehålla fel omslag (samma bild för alla album) och tas bort.
+const KEY = 'vinylsamling.album.v2';
 const mem = new Map<string, AlbumInfo>();
 const waiting = new Map<string, Promise<AlbumInfo>>();
 let loaded = false;
@@ -19,8 +20,11 @@ function loadCache() {
   if (loaded) return;
   loaded = true;
   try {
+    localStorage.removeItem('vinylsamling.album.v1');
     const raw = localStorage.getItem(KEY);
-    if (raw) for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, AlbumInfo>)) mem.set(k, v);
+    if (raw)
+      for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, AlbumInfo>))
+        if (v && v.coverUrl && v.spotifyAlbumId) mem.set(k, v);
   } catch {}
 }
 function saveCache() {
