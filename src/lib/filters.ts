@@ -1,5 +1,6 @@
 import type { Condition, RecordView } from './types';
 import { normalize } from './match';
+import { fuzzyMatch } from './fuzzy';
 import { CONDITION_LABEL, CONDITION_ORDER } from './selectors';
 
 export type SortKey = 'artist' | 'year' | 'value' | 'condition' | 'country' | 'added';
@@ -72,9 +73,8 @@ export function countFor(list: RecordView[], k: FilterKey, f: Filters, now = Dat
 }
 
 export function searchList(list: RecordView[], q: string): RecordView[] {
-  const n = normalize(q);
-  if (!n) return list;
-  return list.filter((v) => normalize(`${v.release.artist} ${v.release.title}`).includes(n) || normalize(`${v.release.title} ${v.release.artist}`).includes(n));
+  if (!normalize(q)) return list;
+  return list.filter((v) => fuzzyMatch(q, v.release.artist, v.release.title));
 }
 
 const artistKey = (a: string) => normalize(a);

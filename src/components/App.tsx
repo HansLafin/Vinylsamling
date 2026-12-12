@@ -10,6 +10,7 @@ import { CollectionTab } from './CollectionTab';
 import { EditRecord, RecordDetail } from './RecordDetail';
 import { ComparePanel, FriendPage, MyProfile } from './Friends';
 import { FotaTab, GuiderTab, LaterTab } from './OtherTabs';
+import { ImportPanel } from './Import';
 import { AppUiCtx, type AppUi, type Tab } from './appui';
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
@@ -27,6 +28,7 @@ function renderView(v: View) {
     case 'friend': return <FriendPage friendId={v.friendId} />;
     case 'compare': return <ComparePanel friendId={v.friendId} />;
     case 'profile': return <MyProfile />;
+    case 'import': return <ImportPanel />;
   }
 }
 

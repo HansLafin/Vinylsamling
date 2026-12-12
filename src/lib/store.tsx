@@ -17,12 +17,28 @@ type Action =
   | { type: 'deleteRecord'; id: string }
   | { type: 'addRecord'; id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition }
   | { type: 'addWantedFrom'; id: string; releaseId: string }
+  | { type: 'importMany'; rows: { id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition; conditionNote: string }[] }
   | { type: 'updateProfile'; patch: Partial<Pick<Profile, 'name' | 'bio' | 'hometown' | 'favoriteRecordId'>> }
   | { type: 'updatePrivacy'; patch: Partial<Privacy> }
   | { type: 'markSeen'; friendId: string }
   | { type: 'createInvite'; id: string; code: string; validUntil?: string }
   | { type: 'revokeInvite'; id: string }
   | { type: 'removeFriend'; friendId: string };
+
+function addOne(s: AppData, id: string, release: Omit<Release, 'id'>, status: 'owned' | 'wanted', condition: Condition, conditionNote: string, now: string): AppData {
+  // Återanvänd en befintlig pressning om den redan finns i katalogen.
+  const existing = s.releases.find(
+    (r) => normalize(r.artist) === normalize(release.artist) && normalize(r.title) === normalize(release.title) &&
+      (r.catalogNo ?? '') === (release.catalogNo ?? '') && (r.country ?? '') === (release.country ?? '') && (r.year ?? null) === (release.year ?? null),
+  );
+  const releaseId = existing?.id ?? 'rel-' + id;
+  if (s.records.some((r) => r.ownerId === s.meId && r.releaseId === releaseId)) return s;
+  return {
+    ...s,
+    releases: existing ? s.releases : [...s.releases, { ...release, id: releaseId }],
+    records: [...s.records, { id, ownerId: s.meId, releaseId, status, condition, conditionNote, overrides: {}, hiddenFromFriends: false, createdAt: now }],
+  };
+}
 
 function reducer(s: AppData, a: Action): AppData {
   const now = new Date().toISOString();
@@ -48,19 +64,10 @@ function reducer(s: AppData, a: Action): AppData {
       };
     case 'deleteRecord':
       return { ...s, records: s.records.filter((r) => !(r.id === a.id && r.ownerId === s.meId)) };
-    case 'addRecord': {
-      // Återanvänd en befintlig pressning om den redan finns i katalogen.
-      const existing = s.releases.find(
-        (r) => normalize(r.artist) === normalize(a.release.artist) && normalize(r.title) === normalize(a.release.title) &&
-          (r.catalogNo ?? '') === (a.release.catalogNo ?? '') && (r.country ?? '') === (a.release.country ?? '') && (r.year ?? null) === (a.release.year ?? null),
-      );
-      const releaseId = existing?.id ?? 'rel-' + a.id;
-      return {
-        ...s,
-        releases: existing ? s.releases : [...s.releases, { ...a.release, id: releaseId }],
-        records: [...s.records, { id: a.id, ownerId: s.meId, releaseId, status: a.status, condition: a.condition, conditionNote: '', overrides: {}, hiddenFromFriends: false, createdAt: now }],
-      };
-    }
+    case 'addRecord':
+      return addOne(s, a.id, a.release, a.status, a.condition, '', now);
+    case 'importMany':
+      return a.rows.reduce((acc, r) => addOne(acc, r.id, r.release, r.status, r.condition, r.conditionNote, now), s);
     case 'addWantedFrom':
       if (s.records.some((r) => r.ownerId === s.meId && r.releaseId === a.releaseId)) return s;
       return { ...s, records: [...s.records, { id: a.id, ownerId: s.meId, releaseId: a.releaseId, status: 'wanted', condition: 'inte_bedomt', conditionNote: '', overrides: {}, hiddenFromFriends: false, createdAt: now }] };
@@ -145,6 +152,9 @@ async function remote(s: AppData, a: Action): Promise<void> {
     }
     case 'deleteRecord': return db.deleteRecord(a.id);
     case 'addRecord': return db.addRecord(a.id, a.release, a.status, a.condition);
+    case 'importMany':
+      for (const r of a.rows) await db.addRecord(r.id, r.release, r.status, r.condition, r.conditionNote);
+      return;
     case 'addWantedFrom': return db.addWanted(a.id, a.releaseId);
     case 'updateProfile': return db.updateProfile(s.meId, a.patch);
     case 'updatePrivacy': return db.updatePrivacy(s.meId, a.patch);

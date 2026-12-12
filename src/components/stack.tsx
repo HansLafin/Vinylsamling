@@ -8,7 +8,8 @@ export type View =
   | { kind: 'edit'; recordId: string }
   | { kind: 'friend'; friendId: string }
   | { kind: 'compare'; friendId: string }
-  | { kind: 'profile' };
+  | { kind: 'profile' }
+  | { kind: 'import' };
 
 interface StackCtx {
   stack: View[];
