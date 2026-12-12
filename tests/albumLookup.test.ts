@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { cleanTitle, lookupAlbum, pickItunes, spotifyIdFromUrl } from '../src/lib/albumLookup';
+
+const A = (artistName: string, collectionName: string) => ({ artistName, collectionName, artworkUrl100: `https://is1.mzstatic.com/x/${encodeURIComponent(collectionName)}/100x100bb.jpg`, collectionViewUrl: `https://music.apple.com/se/album/${encodeURIComponent(collectionName)}` });
+
+describe('albumuppslag', () => {
+  it('rensar utgåveord', () => expect(cleanTitle('Behaviour (2018 Remaster)')).toBe('Behaviour'));
+  it('vanliga albumet före deluxe', () => {
+    const r = pickItunes([A('Pet Shop Boys', 'Behaviour: Further Listening 1990-1991 (2018 Remaster)'), A('Pet Shop Boys', 'Behaviour (2018 Remaster)')], 'Pet Shop Boys', 'Behaviour');
+    expect(r?.collectionName).toBe('Behaviour (2018 Remaster)');
+  });
+  it('fel artist ger ingen träff', () => expect(pickItunes([A('Tribute Band', 'Nebraska')], 'Bruce Springsteen', 'Nebraska')).toBeNull());
+  it('spotify-id ur länk', () => expect(spotifyIdFromUrl('https://open.spotify.com/album/4mPUHMbLqLHLWxkfVBHTNX?si=x')).toBe('4mPUHMbLqLHLWxkfVBHTNX'));
+
+  const mockFetch = (itunes: unknown[], spotifyUrl?: string) => async (url: string) => {
+    if (url.startsWith('https://itunes.apple.com')) return new Response(JSON.stringify({ results: itunes }));
+    if (url.startsWith('https://api.song.link')) return new Response(JSON.stringify({ linksByPlatform: spotifyUrl ? { spotify: { url: spotifyUrl } } : {} }));
+    if (url.startsWith('https://musicbrainz.org')) return new Response(JSON.stringify({ 'release-groups': [] }));
+    return new Response('', { status: 404 });
+  };
+
+  it('hittar omslag och spotify', async () => {
+    const r = await lookupAlbum(mockFetch([A('ABBA', 'Arrival')], 'https://open.spotify.com/album/1M4anG49aEs4YimBdj96Oy'), 'ABBA', 'Arrival');
+    expect(r.coverUrl).toContain('600x600bb');
+    expect(r.spotifyAlbumId).toBe('1M4anG49aEs4YimBdj96Oy');
+  });
+  it('obefintligt album ger hittades inte, inte fel album', async () => {
+    const r = await lookupAlbum(mockFetch([A('ABBA', 'Voulez-Vous')]), 'ABBA', 'Finns Inte');
+    expect(r).toMatchObject({ coverUrl: null, spotifyAlbumId: null });
+  });
+});

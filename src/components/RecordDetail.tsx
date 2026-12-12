@@ -6,6 +6,7 @@ import { matchReleases, pressingLabel } from '@/lib/match';
 import type { Condition, EditableField, RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Confirm, Cover, Info } from './ui';
 import { useStack } from './stack';
+import { SpotifyPlayer } from './SpotifyPlayer';
 
 export const FIELDS: { key: EditableField; label: string; help: string; numeric?: boolean }[] = [
   { key: 'artist', label: 'Artist', help: 'Artisten eller gruppen.' },
@@ -146,7 +147,6 @@ export function RecordDetail({ recordId }: { recordId: string }) {
   const myCopy = !isMine ? visibleRecords(data, me.id, me.id).find((v) => matchReleases(v.release, r)) : undefined;
   const iHaveIt = myCopy && myCopy.record.status === 'owned';
   const alreadyWanted = !isMine && visibleRecords(data, me.id, me.id, 'wanted').some((v) => v.record.releaseId === rec.releaseId);
-  const spotifyUrl = `https://open.spotify.com/search/${encodeURIComponent(`${r.artist} ${r.title}`)}`;
 
   return (
     <div className="page detail">
@@ -239,18 +239,7 @@ export function RecordDetail({ recordId }: { recordId: string }) {
         </section>
       )}
 
-      <section className="card">
-        <h2>Lyssna på Spotify</h2>
-        <div className="row-btns">
-          <button type="button" className="btn btn-green" disabled>
-            ▶ Spela i Spotify
-          </button>
-          <a className="btn btn-green" href={spotifyUrl} target="_blank" rel="noreferrer">
-            Öppna i Spotify
-          </a>
-          <Info text="Spelaren i appen, med snurrande skiva och nål, byggs i steg 5. Öppna i Spotify söker redan nu på artist och titel." />
-        </div>
-      </section>
+      <SpotifyPlayer release={r} />
 
       {(isMine || owner.privacy.shareValues) && (
         <section className="card">
