@@ -61,8 +61,10 @@ export function getAlbumInfo(artist: string, title: string): Promise<AlbumInfo> 
       if (!r.ok) throw new Error('uppslag misslyckades');
       const d = (await r.json()) as AlbumInfo;
       const info = { coverUrl: d.coverUrl ?? null, spotifyAlbumId: d.spotifyAlbumId ?? null };
-      mem.set(k, info);
-      saveCache();
+      if (info.coverUrl && info.spotifyAlbumId) {
+        mem.set(k, info);
+        saveCache();
+      }
       return info;
     }).finally(() => waiting.delete(k));
     waiting.set(k, p);
