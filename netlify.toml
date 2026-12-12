@@ -1,0 +1,11 @@
+# Netlify bygger Next.js-appen automatiskt (Netlifys Next.js-stöd läggs till av sig självt).
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+  # Publika värden för Supabase (får ligga i webbläsaren). Kan även sättas i Netlifys inställningar.
+  NEXT_PUBLIC_SUPABASE_URL = "https://hcknbiqjnguffnfmsbcn.supabase.co"
+  NEXT_PUBLIC_SUPABASE_ANON_KEY = "sb_publishable_b_Ffq-UOjYp1DQe5iNRC-A__JP1iVV1"

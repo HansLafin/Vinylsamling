@@ -1,45 +1,109 @@
 'use client';
+import { useEffect, useState } from 'react';
 
-/** Tonad skivspelare högst upp i hela appen. Rörs av --par (parallax, animation 6). */
+function useReducedMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    const m = matchMedia('(prefers-reduced-motion: reduce)');
+    setReduce(m.matches);
+    const on = () => setReduce(m.matches);
+    m.addEventListener?.('change', on);
+    return () => m.removeEventListener?.('change', on);
+  }, []);
+  return reduce;
+}
+
+const CX = 520;
+const CY = 175;
+
+/** Rotation med SVG:s egen animation, som fungerar pålitligt i Safari på iPhone. */
+function Spin({ dur }: { dur: string }) {
+  return <animateTransform attributeName="transform" type="rotate" from={`0 ${CX} ${CY}`} to={`360 ${CX} ${CY}`} dur={dur} repeatCount="indefinite" />;
+}
+
+/**
+ * Skivspelare högst upp i hela appen: snurrande skiva (33⅓ varv), nålarm i spåret,
+ * grönt sken och ljusreflex. Skivan ligger till höger, där den inte skyms av profilraden.
+ * Rörs av --par vid scroll (animation 6). Står still vid "minskad rörelse".
+ */
 export function TurntableBg() {
-  const grooves = Array.from({ length: 14 }, (_, i) => 150 - i * 7);
+  const reduce = useReducedMotion();
+  const grooves = Array.from({ length: 24 }, (_, i) => 168 - i * 4.4);
+  const dots = Array.from({ length: 72 }, (_, i) => (i * 360) / 72);
   return (
     <div className="tt-bg" aria-hidden>
-      <svg viewBox="0 0 800 420" preserveAspectRatio="xMidYMid slice">
+      <div className="tt-glow" />
+      <svg viewBox="0 0 800 440" preserveAspectRatio="xMidYMid slice">
         <defs>
-          <radialGradient id="ttLight" cx="35%" cy="30%" r="80%">
-            <stop offset="0" stopColor="#2a2f2b" />
-            <stop offset="1" stopColor="#0b0c0b" />
+          <linearGradient id="ttPlinth" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#262b28" />
+            <stop offset=".55" stopColor="#141715" />
+            <stop offset="1" stopColor="#0a0b0a" />
+          </linearGradient>
+          <radialGradient id="ttLabel" cx="40%" cy="35%" r="75%">
+            <stop offset="0" stopColor="#4af58c" />
+            <stop offset=".6" stopColor="#1db954" />
+            <stop offset="1" stopColor="#0c6b2f" />
+          </radialGradient>
+          <radialGradient id="ttVinyl" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stopColor="#1a1a1a" />
+            <stop offset=".75" stopColor="#0b0b0b" />
+            <stop offset="1" stopColor="#040404" />
           </radialGradient>
           <linearGradient id="ttArm" x1="0" x2="1">
-            <stop offset="0" stopColor="#9aa29c" />
-            <stop offset="1" stopColor="#d7ddd8" />
+            <stop offset="0" stopColor="#8d968f" />
+            <stop offset=".5" stopColor="#f2f5f3" />
+            <stop offset="1" stopColor="#9aa29c" />
           </linearGradient>
+          <clipPath id="ttDisc">
+            <circle cx={CX} cy={CY} r="175" />
+          </clipPath>
         </defs>
-        {/* Plinten */}
-        <rect x="40" y="30" width="720" height="400" rx="22" fill="url(#ttLight)" stroke="#1f2420" />
-        {/* Tallrik och skiva */}
-        <circle cx="330" cy="230" r="172" fill="#111" stroke="#2c322e" strokeWidth="4" />
-        <g className="tt-record">
-          <circle cx="330" cy="230" r="160" fill="#060606" />
-          {grooves.map((r) => (
-            <circle key={r} cx="330" cy="230" r={r} fill="none" stroke="#1d1f1e" strokeWidth="1.2" />
+
+        <rect x="20" y="20" width="760" height="430" rx="26" fill="url(#ttPlinth)" stroke="#2f3631" />
+        <rect x="20" y="20" width="760" height="5" rx="2.5" fill="#ffffff14" />
+
+        {/* Tallrik med stroboskopprickar */}
+        <circle cx={CX} cy={CY} r="190" fill="#1c1f1d" stroke="#3a413c" strokeWidth="3" />
+        <g>
+          {!reduce && <Spin dur="1.8s" />}
+          {dots.map((a) => (
+            <rect key={a} x={CX - 1.5} y={CY - 188} width="3" height="8" fill="#6b756e" transform={`rotate(${a} ${CX} ${CY})`} />
           ))}
-          <path d="M210 150 A150 150 0 0 1 330 80" fill="none" stroke="#ffffff22" strokeWidth="10" strokeLinecap="round" />
-          <circle cx="330" cy="230" r="52" fill="#1db954" />
-          <circle cx="330" cy="230" r="52" fill="none" stroke="#0f6b31" strokeWidth="3" />
-          <text x="330" y="222" textAnchor="middle" fontSize="13" fontWeight="700" fill="#06290f" fontFamily="system-ui">VINYL</text>
-          <text x="330" y="246" textAnchor="middle" fontSize="10" fill="#06290f" fontFamily="system-ui">33⅓</text>
-          <circle cx="330" cy="230" r="5" fill="#ccc" />
         </g>
-        {/* Nålarm */}
-        <circle cx="640" cy="110" r="34" fill="#1a1d1b" stroke="#3a403c" strokeWidth="3" />
-        <circle cx="640" cy="110" r="14" fill="#5a615c" />
-        <path d="M640 110 L612 300 L520 345" fill="none" stroke="url(#ttArm)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="490" y="330" width="40" height="24" rx="4" transform="rotate(-25 510 342)" fill="#cfd5d0" />
-        {/* Ratt och knappar */}
-        <circle cx="700" cy="370" r="16" fill="#1a1d1b" stroke="#1db954" strokeWidth="3" />
-        <rect x="80" y="378" width="54" height="16" rx="8" fill="#1db954" opacity=".7" />
+
+        {/* Skivan */}
+        <g>
+          {!reduce && <Spin dur="1.8s" />}
+          <circle cx={CX} cy={CY} r="175" fill="url(#ttVinyl)" />
+          {grooves.map((r) => (
+            <circle key={r} cx={CX} cy={CY} r={r} fill="none" stroke="#262928" strokeWidth=".9" />
+          ))}
+          <circle cx={CX} cy={CY} r="60" fill="url(#ttLabel)" />
+          <circle cx={CX} cy={CY} r="60" fill="none" stroke="#0a5a27" strokeWidth="2" />
+          <text x={CX} y={CY - 16} textAnchor="middle" fontSize="13" fontWeight="800" letterSpacing="2" fill="#04230d" fontFamily="system-ui">VINYL</text>
+          <text x={CX} y={CY + 30} textAnchor="middle" fontSize="9" fill="#04230d" fontFamily="system-ui">33⅓ RPM</text>
+          <rect x={CX - 3} y={CY - 58} width="6" height="14" rx="3" fill="#ffffffcc" />
+        </g>
+        {/* Ljusreflexer som står still medan skivan snurrar */}
+        <g clipPath="url(#ttDisc)">
+          <path d={`M${CX - 125} ${CY - 75} A150 150 0 0 1 ${CX} ${CY - 150}`} fill="none" stroke="#ffffff2a" strokeWidth="16" strokeLinecap="round" />
+          <path d={`M${CX + 125} ${CY + 80} A150 150 0 0 1 ${CX} ${CY + 152}`} fill="none" stroke="#ffffff14" strokeWidth="12" strokeLinecap="round" />
+        </g>
+        <circle cx={CX} cy={CY} r="6" fill="#dfe4e0" />
+
+        {/* Nålarm, nålen ligger i spåret */}
+        <circle cx="735" cy="78" r="34" fill="#1b1e1c" stroke="#3f4641" strokeWidth="3" />
+        <circle cx="735" cy="78" r="14" fill="#727c75" />
+        <g className="tt-arm">
+          <path d="M735 78 L715 225 L632 290" fill="none" stroke="url(#ttArm)" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="604" y="278" width="40" height="24" rx="5" transform="rotate(-42 624 290)" fill="#dfe4e0" />
+          <circle cx="616" cy="298" r="3" fill="#1db954" />
+        </g>
+
+        {/* Reglage */}
+        <circle cx="735" cy="400" r="16" fill="#1b1e1c" stroke="#1db954" strokeWidth="3" />
+        <circle className="tt-led" cx="60" cy="410" r="6" fill="#1db954" />
       </svg>
     </div>
   );

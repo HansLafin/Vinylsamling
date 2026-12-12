@@ -6,6 +6,7 @@ import type { Condition, EditableField } from '@/lib/types';
 import { Info } from './ui';
 import { FIELDS } from './RecordDetail';
 import { useAppUi } from './appui';
+import { GUIDES } from '@/data/guides';
 
 const PHOTO_SLOTS = [
   { key: 'etikett', label: 'Etikett', help: 'Ger artist, titel, katalognummer, skivbolag, etikettdesign, pressningsland och år.' },
@@ -118,27 +119,30 @@ export function LaterTab({ title, step, text }: { title: string; step: number; t
 }
 
 export function GuiderTab() {
-  const guides = [
-    ['Så identifierar du en pressning', 'Börja med katalognumret på etiketten eller ryggen. Kontrollera pressningsland ("Made in …") och år på etiketten. Matrisnumret i deadwax är den säkraste identifieraren när två pressningar ser likadana ut.'],
-    ['"Made in EEC" är inte ett land', 'Skivor märkta "Made in EEC" räknas som Europa. Discogs listar dem så. Fyll aldrig i ett visst land bara utifrån EEC-märkningen.'],
-    ['Deadwax och runout', 'Deadwax är den blanka ringen mellan sista spåret och etiketten. Där står matrisnumret ingraverat. Fota i vinklat ljus, gärna med en ficklampa från sidan.'],
-  ];
   const [open, setOpen] = useState<number | null>(null);
   return (
     <div className="page">
       <h1 className="tab-title">Guider</h1>
       <ul className="guides">
-        {guides.map(([t, body], i) => (
-          <li key={t}>
+        {GUIDES.map((g, i) => (
+          <li key={g.title}>
             <button type="button" className="guide-btn press" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-              {t}
+              {g.title}
               <span aria-hidden>{open === i ? '−' : '+'}</span>
             </button>
-            {open === i && <p className="guide-body">{body}</p>}
+            {open === i && (
+              <div className="guide-body">
+                {g.paragraphs.map((p) => (
+                  <p key={p}>{p}</p>
+                ))}
+                <button type="button" className="btn btn-green btn-close" onClick={() => setOpen(null)}>
+                  ✕ Stäng
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
-      <p className="muted small">Fler guider kommer i steg 10.</p>
     </div>
   );
 }

@@ -184,6 +184,10 @@ export function MyProfile() {
         </label>
       </section>
 
+      <button type="button" className="btn btn-green wide" onClick={() => push({ kind: 'import' })}>
+        Importera skivor
+      </button>
+
       <section className="card">
         <h2>
           Vad vänner ser <Info text="Reglerna ska gälla i databasen, så att ingen kan läsa dolda uppgifter ens genom att anropa den direkt." />

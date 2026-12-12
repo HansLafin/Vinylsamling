@@ -61,6 +61,7 @@ const releaseToRow = (r: Omit<Release, 'id'>) => ({
   label: r.label ?? null,
   label_design: r.labelDesign ?? null,
   barcode: r.barcode ?? null,
+  cover_url: r.coverUrl ?? null,
 });
 
 export async function loadAll(userId: string): Promise<AppData> {
@@ -188,9 +189,9 @@ async function findOrCreateRelease(release: Omit<Release, 'id'>): Promise<string
   return id;
 }
 
-export async function addRecord(recordId: string, release: Omit<Release, 'id'>, status: 'owned' | 'wanted', condition: Condition) {
+export async function addRecord(recordId: string, release: Omit<Release, 'id'>, status: 'owned' | 'wanted', condition: Condition, conditionNote = '') {
   const releaseId = await findOrCreateRelease(release);
-  check(await sb().from('records').insert({ id: recordId, release_id: releaseId, status, condition }));
+  check(await sb().from('records').insert({ id: recordId, release_id: releaseId, status, condition, condition_note: conditionNote.slice(0, 300) }));
 }
 
 export async function addWanted(recordId: string, releaseId: string) {

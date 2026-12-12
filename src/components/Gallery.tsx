@@ -22,10 +22,11 @@ export function Gallery({ items, onOpen, scrollToId, empty }: { items: GalleryIt
   if (!items.length) return <p className="empty">{empty ?? 'Inga skivor här ännu.'}</p>;
   return (
     <ul className="gallery" ref={ref}>
-      {items.map(({ view, tag, friends, isNew }) => (
-        <li key={view.record.id} data-id={view.record.id} className={isNew ? 'is-new' : ''}>
+      {items.map(({ view, tag, friends, isNew }, i) => (
+        <li key={view.record.id} data-id={view.record.id} className={isNew ? 'is-new' : ''} style={{ ['--i' as string]: i }}>
           <button type="button" className="cell press" onClick={() => onOpen(view)}>
             <span className="cover-wrap">
+              <span className="vinyl-peek" aria-hidden />
               <Cover release={view.release} />
               {isNew && <span className="new-badge">Ny!</span>}
               {!!friends?.length && (
