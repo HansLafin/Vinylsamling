@@ -42,7 +42,7 @@ function loadApi(): Promise<IFrameAPI> {
 }
 
 export function SpotifyPlayer({ release }: { release: Release }) {
-  const { spotifyAlbumId, done } = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl, spotifyAlbumId: release.spotifyAlbumId });
+  const { spotifyAlbumId, done } = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl, spotifyAlbumId: release.spotifyAlbumId }, true);
   const host = useRef<HTMLDivElement>(null);
   const ctrl = useRef<Controller | null>(null);
   const wantPlay = useRef(false);

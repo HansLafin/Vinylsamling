@@ -52,3 +52,31 @@ describe('spotify-sökning med nycklar', () => {
     expect(r.spotifyAlbumId).toBe('d'.repeat(22));
   });
 });
+
+describe('utan nycklar', () => {
+  it('tar Spotify-länken från MusicBrainz när Odesli inte svarar', async () => {
+    const f = async (url: string) => {
+      if (url.startsWith('https://itunes.apple.com')) return new Response(JSON.stringify({ results: [A('ABBA', 'Arrival')] }));
+      if (url.startsWith('https://api.song.link')) return new Response('', { status: 500 });
+      if (url.startsWith('https://musicbrainz.org/ws/2/release-group'))
+        return new Response(JSON.stringify({ 'release-groups': [{ id: 'rg1', title: 'Arrival', score: 100, 'artist-credit': [{ name: 'ABBA' }] }] }));
+      if (url.startsWith('https://musicbrainz.org/ws/2/release?release-group=rg1'))
+        return new Response(JSON.stringify({ releases: [{ relations: [{ url: { resource: 'https://www.discogs.com/x' } }] }, { relations: [{ url: { resource: 'https://open.spotify.com/album/1M4anG49aEs4YimBdj96Oy' } }] }] }));
+      return new Response('', { status: 404 });
+    };
+    const r = await lookupAlbum(f, 'ABBA', 'Arrival');
+    expect(r.spotifyAlbumId).toBe('1M4anG49aEs4YimBdj96Oy');
+    expect(r.appleUrl).toContain('music.apple.com');
+    expect(r.source).toContain('MusicBrainz');
+  });
+  it('fel artist hos MusicBrainz ger ingen Spotify-länk', async () => {
+    const f = async (url: string) => {
+      if (url.startsWith('https://itunes.apple.com')) return new Response(JSON.stringify({ results: [] }));
+      if (url.startsWith('https://musicbrainz.org/ws/2/release-group'))
+        return new Response(JSON.stringify({ 'release-groups': [{ id: 'rg2', title: 'Arrival', score: 100, 'artist-credit': [{ name: 'Annan Artist' }] }] }));
+      throw new Error('ska inte anropas: ' + url);
+    };
+    const r = await lookupAlbum(f, 'ABBA', 'Arrival');
+    expect(r).toMatchObject({ coverUrl: null, spotifyAlbumId: null, appleUrl: null });
+  });
+});
