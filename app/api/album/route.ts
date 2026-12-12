@@ -8,9 +8,15 @@ export async function GET(req: Request) {
   const artist = (u.searchParams.get('artist') ?? '').slice(0, 200).trim();
   const title = (u.searchParams.get('title') ?? '').slice(0, 200).trim();
   if (!artist || !title) return NextResponse.json({ error: 'artist och title krävs' }, { status: 400 });
-  const info = await lookupAlbum(fetch, artist, title);
-  const found = info.coverUrl || info.spotifyAlbumId;
+  const info = await lookupAlbum(fetch, artist, title, { spotifyId: process.env.SPOTIFY_CLIENT_ID, spotifySecret: process.env.SPOTIFY_CLIENT_SECRET });
+  const complete = !!(info.coverUrl && info.spotifyAlbumId);
+  const maxAge = complete ? 2592000 : 3600; // ofullständiga svar prövas igen om en timme
   return NextResponse.json(info, {
-    headers: { 'Cache-Control': found ? 'public, s-maxage=2592000, max-age=86400' : 'public, s-maxage=86400, max-age=3600' },
+    headers: {
+      'Cache-Control': `public, max-age=${complete ? 86400 : 600}`,
+      // Netlifys CDN måste skilja på albumen, annars får alla samma omslag.
+      'Netlify-CDN-Cache-Control': `public, s-maxage=${maxAge}, durable`,
+      'Netlify-Vary': 'query=artist|title',
+    },
   });
 }

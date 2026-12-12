@@ -27,6 +27,7 @@ export function cleanTitle(t: string): string {
 }
 
 interface ItunesAlbum {
+  _id?: string;
   artistName: string;
   collectionName: string;
   artworkUrl100?: string;
@@ -89,8 +90,57 @@ async function coverArtArchive(f: Fetch, artist: string, title: string): Promise
   return head.status >= 200 && head.status < 400 ? url : null;
 }
 
-export async function lookupAlbum(f: Fetch, artist: string, title: string): Promise<AlbumInfo> {
+interface SpotifyAlbum {
+  id: string;
+  name: string;
+  album_type?: string;
+  artists?: { name: string }[];
+}
+
+let token: { value: string; until: number } | null = null;
+async function spotifyToken(f: Fetch, id: string, secret: string): Promise<string | null> {
+  if (token && token.until > Date.now()) return token.value;
+  const res = await f('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + btoa(`${id}:${secret}`), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=client_credentials',
+  });
+  if (!res.ok) return null;
+  const d = (await res.json()) as { access_token: string; expires_in: number };
+  token = { value: d.access_token, until: Date.now() + (d.expires_in - 60) * 1000 };
+  return token.value;
+}
+
+/** Välj rätt Spotify-album: rätt artist och titel, vanliga albumet före deluxe och singlar. */
+export function pickSpotify(items: SpotifyAlbum[], artist: string, title: string): SpotifyAlbum | null {
+  const asItunes = items.map((a) => ({
+    artistName: (a.artists ?? []).map((x) => x.name).join(' '),
+    collectionName: a.album_type && a.album_type !== 'album' && a.album_type !== 'compilation' ? `${a.name} - single` : a.name,
+    _id: a.id,
+  }));
+  const hit = pickItunes(asItunes, artist, title) as (typeof asItunes)[number] | null;
+  return hit ? items.find((a) => a.id === hit._id) ?? null : null;
+}
+
+/** Spotifys egen sökning (Client Credentials, ingen användarinloggning). Används om nycklar finns. */
+async function spotifySearch(f: Fetch, artist: string, title: string, id: string, secret: string): Promise<string | null> {
+  const t = await spotifyToken(f, id, secret);
+  if (!t) return null;
+  const q = encodeURIComponent(`album:${cleanTitle(title)} artist:${artist}`);
+  const res = await f(`https://api.spotify.com/v1/search?q=${q}&type=album&limit=10&market=SE`, { headers: { Authorization: `Bearer ${t}` } });
+  if (!res.ok) return null;
+  const d = (await res.json()) as { albums?: { items?: SpotifyAlbum[] } };
+  return pickSpotify(d.albums?.items ?? [], artist, title)?.id ?? null;
+}
+
+export async function lookupAlbum(f: Fetch, artist: string, title: string, keys?: { spotifyId?: string; spotifySecret?: string }): Promise<AlbumInfo> {
   const out: AlbumInfo = { coverUrl: null, spotifyAlbumId: null, source: [] };
+  if (keys?.spotifyId && keys.spotifySecret) {
+    try {
+      out.spotifyAlbumId = await spotifySearch(f, artist, title, keys.spotifyId, keys.spotifySecret);
+      if (out.spotifyAlbumId) out.source.push('Spotify');
+    } catch {}
+  }
   let hit: ItunesAlbum | null = null;
   try {
     hit = (await itunes(f, artist, title, 'SE')) ?? (await itunes(f, artist, title, 'US'));
@@ -99,7 +149,7 @@ export async function lookupAlbum(f: Fetch, artist: string, title: string): Prom
     out.coverUrl = hit.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.');
     out.source.push('iTunes');
   }
-  if (hit?.collectionViewUrl) {
+  if (hit?.collectionViewUrl && !out.spotifyAlbumId) {
     try {
       out.spotifyAlbumId = await odesliSpotify(f, hit.collectionViewUrl);
       if (out.spotifyAlbumId) out.source.push('Odesli');
