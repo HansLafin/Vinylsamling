@@ -1,6 +1,6 @@
 {
-  "name": "Vinylsamling",
-  "short_name": "Vinylsamling",
+  "name": "MyVinylWorld",
+  "short_name": "MyVinylWorld",
   "lang": "sv-SE",
   "start_url": "/",
   "display": "standalone",

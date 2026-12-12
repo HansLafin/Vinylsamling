@@ -28,6 +28,7 @@ export function ButikerTab({ active }: { active: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<LMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
+  const [mapReady, setMapReady] = useState(false);
   const [shops, setShops] = useState<Shop[] | null>(null);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +87,7 @@ export function ButikerTab({ active }: { active: boolean }) {
         setCenter({ lat: c.lat, lon: c.lng });
       });
       map.current = m;
+      setMapReady(true);
       setTimeout(() => m.invalidateSize(), 50);
     });
     return () => {
@@ -116,7 +118,7 @@ export function ButikerTab({ active }: { active: boolean }) {
     return () => {
       alive = false;
     };
-  }, [shops, map.current]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shops, mapReady]);
 
   const near = useMemo(
     () =>
@@ -148,7 +150,6 @@ export function ButikerTab({ active }: { active: boolean }) {
     );
   };
 
-  const from = me2 ?? center;
 
   return (
     <div className="page">
@@ -171,7 +172,7 @@ export function ButikerTab({ active }: { active: boolean }) {
             <CloseButton onClick={() => setSel(null)} />
           </div>
           {sel.address && <p>{sel.address}</p>}
-          <p className="muted small">{km(from, sel).toFixed(1).replace('.', ',')} km {me2 ? 'från dig' : 'från kartans mitt'}</p>
+          {me2 && <p className="muted small">{km(me2, sel).toFixed(1).replace('.', ',')} km från dig</p>}
           <div className="erow">
             <span className="flabel">Öppettider</span>
             <span>{sel.hours ?? 'Saknas i OpenStreetMap'}</span>

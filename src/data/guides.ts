@@ -101,7 +101,7 @@ export const GUIDES: Guide[] = [
   {
     title: 'Om appen',
     paragraphs: [
-      'Vinylsamling är en privat app för en liten grupp vänner. Den är inte kommersiell.',
+      'MyVinylWorld är en privat app för en liten grupp vänner. Den är inte kommersiell.',
       "This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs.",
       'Prisuppgifter från Tradera visas med länk till Tradera.',
     ],

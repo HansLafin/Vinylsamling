@@ -84,7 +84,7 @@ function Shell() {
             <ErrorBanner />
             <header className="app-head">
               <span className="logo" aria-hidden>{Icon.records}</span>
-              Vinylsamling
+              MyVinylWorld
             </header>
             <main className="panes">
               <StackProvider>
