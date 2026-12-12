@@ -105,7 +105,7 @@ begin
     rep := rep || 'FEL T11 vän kunde lägga skiva i Hans samling'::text; fails := fails + 1;
   exception when others then rep := rep || 'OK T11 vän kan inte lägga till i Hans samling'::text; end;
 
-  select count(*), max(value_sek), max(condition::text) into n, v, cond from public.friend_records(a);
+  select count(*), max(value_sek), max(condition::text) filter (where id = rec1) into n, v, cond from public.friend_records(a);
   if n = 2 and v is null and cond = 'bra' then rep := rep || 'OK T12 standard: Äger+Önskelista syns, dold skiva och värde syns inte, skick syns'::text;
   else rep := rep || format('FEL T12 n=%s v=%s cond=%s', n, v, cond); fails := fails + 1; end if;
 

@@ -8,6 +8,9 @@ Migrationerna i `migrations/` är redan inlagda i projektet.
 - `20261212170100_vanner_inbjudan_lagring.sql` – `friend_records()`, inbjudningar, registreringsspärr, lagring.
 - `tests/rls_test.sql` – 25 tester av RLS och inbjudningar. Kör i SQL-editorn; slutar alltid
   med ett avsiktligt fel som är rapporten, så allt rullas tillbaka. Ska sluta med `FEL: 0`.
+- `tests/lokal/supabase_stub.sql` – minimal Supabase-miljö (roller, auth.uid, storage) för att köra
+  migrationer + test i en vanlig lokal Postgres 16. 12 dec 2026: 25 av 25 OK lokalt.
+  Ej ännu kört i det riktiga Supabase-projektet (kräver godkännande i Supabase-anslutningen).
 
 ## Hur appen använder databasen
 - **Egna skivor:** `from('records')` (RLS ger bara egna rader).
