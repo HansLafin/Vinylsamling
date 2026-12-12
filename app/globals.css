@@ -27,22 +27,19 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .app { position: fixed; inset: 0; overflow: hidden; }
 .tt-bg {
   position: absolute; left: 0; right: 0; top: 0; height: 340px; z-index: 0; pointer-events: none;
-  opacity: .62;
+  opacity: .9;
   transform: translateY(calc(min(var(--par) * .35px, 280px) * -1)) scale(calc(1 + min(var(--par), 800) / 8000));
   transform-origin: 50% 0;
   will-change: transform;
 }
 .tt-bg svg { width: 100%; height: 100%; display: block; }
-.tt-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, #07080755 0%, #070807cc 55%, var(--bg) 100%); }
-.tt-spin { transform-origin: 330px 235px; transform-box: view-box; animation: spin 7s linear infinite; }
+.tt-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, #07080733 0%, #07080755 45%, #070807dd 80%, var(--bg) 100%); }
 @keyframes spin { to { transform: rotate(360deg); } }
-.tt-sheen { animation: sheen 9s ease-in-out infinite; }
-@keyframes sheen { 0%, 100% { transform: translateX(-60px); } 50% { transform: translateX(60px); } }
-.tt-arm { transform-origin: 650px 105px; transform-box: view-box; animation: arm 14s ease-in-out infinite; }
+.tt-arm { transform-origin: 735px 78px; transform-box: view-box; animation: arm 14s ease-in-out infinite; }
 @keyframes arm { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(2.2deg); } }
 .tt-led { animation: led 2.4s ease-in-out infinite; }
 @keyframes led { 50% { opacity: .35; } }
-.tt-glow { position: absolute; left: 10%; top: 10%; width: 60%; height: 90%; border-radius: 50%; background: radial-gradient(closest-side, #1db95455, #1db95400); filter: blur(20px); animation: glow 6s ease-in-out infinite; }
+.tt-glow { position: absolute; left: 35%; top: 5%; width: 60%; height: 90%; border-radius: 50%; background: radial-gradient(closest-side, #1db95455, #1db95400); filter: blur(20px); animation: glow 6s ease-in-out infinite; }
 @keyframes glow { 50% { opacity: .55; transform: scale(1.08); } }
 /* Grönt sken som långsamt rör sig i hela bakgrunden */
 .app::before { content: ''; position: absolute; inset: -20%; z-index: 0; pointer-events: none; background: radial-gradient(40% 30% at 80% 70%, #1db9541a, transparent 70%), radial-gradient(35% 25% at 15% 85%, #0f6b3122, transparent 70%); animation: drift 22s ease-in-out infinite alternate; }
