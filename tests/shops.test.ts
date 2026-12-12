@@ -14,7 +14,7 @@ describe('butiker från OpenStreetMap', () => {
     const sk = s.find((x) => x.name === 'Skivhugget')!;
     expect(sk).toMatchObject({ id: 'node/1', address: 'Storgatan 5, Jönköping', hours: 'Mo-Fr 11:00-18:00', website: 'https://skivhugget.se/', vinyl: true });
     expect(s.find((x) => x.name === 'Andra skivor')).toMatchObject({ lat: 59.3, vinyl: true });
-    expect(s.find((x) => x.name === 'Farlig')!.website?.startsWith('https://')).toBe(true);
+    expect(s.find((x) => x.name === 'Farlig')!.website).toBeNull();
   });
   it('avstånd Jönköping–Stockholm ungefär 280 km', () => {
     const d = km({ lat: 57.7826, lon: 14.1618 }, { lat: 59.3293, lon: 18.0686 });
