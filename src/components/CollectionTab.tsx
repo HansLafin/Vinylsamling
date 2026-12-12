@@ -1,4 +1,5 @@
 'use client';
+import { shareWishlist, wishlistText } from '@/lib/share';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, formatSek, friendsWith, isNewForMe, visibleRecords } from '@/lib/selectors';
@@ -59,6 +60,7 @@ export function CollectionTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justAdded]);
 
+  const shareText = useMemo(() => (seg === 'wanted' ? wishlistText(me.name, base) : ''), [seg, me.name, base]);
   const keys = activeKeys(filters);
   const removeFilter = (k: FilterKey) => setFilters((f) => ({ ...f, [k]: undefined }));
   const open = (v: RecordView) => push({ kind: 'record', recordId: v.record.id });
@@ -129,10 +131,15 @@ export function CollectionTab() {
           </button>
         ) : (
           <span className="share-ctl">
-            <button type="button" className="btn btn-dark btn-sm" disabled>
+            <button
+              type="button"
+              className="btn btn-green btn-sm"
+              disabled={!shareText}
+              onClick={() => shareWishlist(shareText)}
+            >
               Dela via SMS
             </button>
-            <Info text="Delning av önskelistan via SMS byggs i steg 8." />
+            <Info text="Skickar artist, titel och år för hela önskelistan, inte bara det som syns just nu. Värden, anteckningar, foton och skivor du dolt för vänner skickas aldrig." />
           </span>
         )}
       </div>
