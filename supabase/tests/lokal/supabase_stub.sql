@@ -17,6 +17,7 @@ alter table storage.objects enable row level security;
 grant all on storage.objects to anon, authenticated;
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name,'/'),1)-1] $$;
 grant execute on function storage.foldername(text) to anon, authenticated;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+-- Som i det riktiga projektet: nya tabeller får INTE automatiska rättigheter.
+alter default privileges in schema public grant references, trigger, truncate on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
