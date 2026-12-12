@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
 import type { Profile, Release } from '@/lib/types';
+import { useAlbumInfo } from '@/lib/albumInfo';
 
 /* ---------- i-ikoner: bara en öppen åt gången i hela appen ---------- */
 const InfoCtx = createContext<{ open: string | null; setOpen: (id: string | null) => void }>({ open: null, setOpen: () => {} });
@@ -54,7 +55,14 @@ function hash(s: string) {
 }
 
 export function Cover({ release, size }: { release: Pick<Release, 'artist' | 'title' | 'coverUrl'>; size?: number }) {
-  if (release.coverUrl) return <img className="cover" src={release.coverUrl} alt="" style={size ? { width: size } : undefined} />;
+  const { coverUrl } = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl });
+  const [broken, setBroken] = useState(false);
+  if (coverUrl && !broken)
+    return <img className="cover" src={coverUrl} alt={`${release.artist} – ${release.title}`} loading="lazy" decoding="async" onError={() => setBroken(true)} style={size ? { width: size } : undefined} />;
+  return <GeneratedCover release={release} size={size} />;
+}
+
+function GeneratedCover({ release, size }: { release: Pick<Release, 'artist' | 'title'>; size?: number }) {
   const h = hash(release.artist + release.title);
   const hue = h % 360;
   const hue2 = (hue + 40 + (h % 80)) % 360;
