@@ -213,7 +213,7 @@ function FilterSheet({ list, filters, onPick, onClose }: { list: RecordView[]; f
 }
 
 function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: RecordView) => void }) {
-  const { data, me } = useStore();
+  const { data, me, mode } = useStore();
   const [updating, setUpdating] = useState(false);
   const owned = visibleRecords(data, me.id, me.id, 'owned');
   const valued = owned.filter((v) => v.valuation);
@@ -233,7 +233,7 @@ function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: Reco
         </div>
         <p className="big-value">
           {formatSek(total)}
-          <Info text={`Summan av marknadsvärdet för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte. I förhandsvisningen är värdena testdata.`} />
+          <Info text={`Summan av marknadsvärdet för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte.${mode === 'preview' ? ' I förhandsvisningen är värdena testdata.' : ''}`} />
         </p>
         {top && (
           <button type="button" className="row-link" onClick={() => onOpen(top)}>

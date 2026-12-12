@@ -245,3 +245,15 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   .tt-bg { transform: none; }
   .btn:active, .press:active { transform: none; }
 }
+
+/* ---------- Inloggning och felrad ---------- */
+.auth-main { position: absolute; inset: 0; overflow-y: auto; padding: calc(40px + env(safe-area-inset-top)) 16px 40px; display: flex; flex-direction: column; gap: 18px; align-items: center; }
+.auth-main > * { width: 100%; max-width: 420px; }
+.auth-logo { display: flex; align-items: center; gap: 10px; font-size: 30px; margin-top: 90px; }
+.auth-logo .logo svg { width: 32px; height: 32px; }
+.auth-card { padding: 16px; gap: 10px; }
+.auth-card h2 { font-size: 20px; }
+.auth-card p { margin: 0; line-height: 1.5; }
+.center { text-align: center; }
+.error-banner { position: absolute; z-index: 30; left: 12px; right: 12px; top: calc(50px + env(safe-area-inset-top)); display: flex; gap: 10px; align-items: center; background: #3a1414; border: 1px solid #ff5d5d77; border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.error-banner span { flex: 1; }

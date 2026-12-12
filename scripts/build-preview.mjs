@@ -18,7 +18,12 @@ const res = await build({
   jsx: 'automatic',
   target: ['safari15'],
   alias: { '@': './src' },
-  define: { 'process.env.NODE_ENV': '"production"' },
+  // Förhandsvisningen kör alltid med testdata, utan databas.
+  define: {
+    'process.env.NODE_ENV': '"production"',
+    'process.env.NEXT_PUBLIC_SUPABASE_URL': '""',
+    'process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY': '""',
+  },
   logLevel: 'warning',
 });
 const js = res.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
