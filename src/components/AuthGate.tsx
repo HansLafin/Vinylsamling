@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { loadAll, sb, friendlyError } from '@/lib/db';
-import { acceptInvite, sendLoginLink, signOut } from '@/lib/auth';
+import { acceptInvite, sendLoginLink, signOut, isStandalone, copyLoginForHomeScreen, pasteLoginFromClipboard } from '@/lib/auth';
 import { DbStoreProvider } from '@/lib/store';
 import type { AppData } from '@/lib/types';
 import { TurntableBg } from './Turntable';
@@ -47,6 +47,59 @@ function LinkSent({ email, onBack }: { email: string; onBack: () => void }) {
       </p>
       <button type="button" className="btn btn-dark wide" onClick={onBack}>
         Fel adress? Börja om
+      </button>
+    </div>
+  );
+}
+
+/** I Safari: kopiera inloggningen så att hemskärmsappen kan använda den. Visas inte i hemskärmsappen. */
+export function CopyLoginButton() {
+  const [show, setShow] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => setShow(!isStandalone()), []);
+  if (!show) return null;
+  return (
+    <div className="erow">
+      <button
+        type="button"
+        className="btn btn-green wide"
+        onClick={async () => {
+          const error = await copyLoginForHomeScreen();
+          setMsg(error ?? 'Kopierat! Öppna appen från hemskärmen och tryck på Klistra in inloggning.');
+        }}
+      >
+        Flytta inloggning till hemskärmsappen
+      </button>
+      <Info text="Appen på hemskärmen delar inte inloggning med Safari. Tryck här, öppna sedan appen från hemskärmen och tryck Klistra in inloggning." />
+      {msg && <p className="status-box">{msg}</p>}
+    </div>
+  );
+}
+
+function PasteLogin() {
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => setShow(isStandalone()), []);
+  if (!show) return null;
+  return (
+    <div className="card auth-card">
+      <h2>Redan inloggad i Safari?</h2>
+      <p className="muted">Öppna appen i Safari, gå till Vänner och tryck Flytta inloggning till hemskärmsappen. Kom sedan tillbaka hit.</p>
+      {err && <p className="status-box">{err}</p>}
+      <button
+        type="button"
+        className="btn btn-green wide"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr(null);
+          const error = await pasteLoginFromClipboard();
+          setBusy(false);
+          if (error) setErr(error);
+        }}
+      >
+        Klistra in inloggning
       </button>
     </div>
   );
@@ -154,7 +207,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [userId]);
 
   if (session === undefined) return <Frame><p className="muted center">Laddar …</p></Frame>;
-  if (!session) return <Frame>{invite ? <AcceptInvite code={invite} /> : <Login />}</Frame>;
+  if (!session) return <Frame>{invite ? <AcceptInvite code={invite} /> : <><PasteLogin /><Login /></>}</Frame>;
   if (err)
     return (
       <Frame>

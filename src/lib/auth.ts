@@ -30,3 +30,48 @@ export async function signOut() {
   await sb().auth.signOut();
   location.reload();
 }
+
+/** Körs appen som hemskärmsapp (iPhone) och inte i Safari? */
+export function isStandalone(): boolean {
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  } catch {
+    return false;
+  }
+}
+
+const TRANSFER_PREFIX = 'vinylsamling-inloggning:';
+
+/**
+ * Hemskärmsappen på iPhone delar inte inloggning med Safari, men de delar urklipp.
+ * I Safari: kopiera inloggningen. Måste anropas direkt i ett knapptryck.
+ */
+export async function copyLoginForHomeScreen(): Promise<string | null> {
+  const { data } = await sb().auth.getSession();
+  const token = data.session?.refresh_token;
+  if (!token) return 'Du är inte inloggad här.';
+  try {
+    await navigator.clipboard.writeText(TRANSFER_PREFIX + token);
+    return null;
+  } catch {
+    return 'Kunde inte kopiera. Försök igen.';
+  }
+}
+
+/** I hemskärmsappen: läs inloggningen från urklipp och logga in. Måste anropas direkt i ett knapptryck. */
+export async function pasteLoginFromClipboard(): Promise<string | null> {
+  let text = '';
+  try {
+    text = (await navigator.clipboard.readText()).trim();
+  } catch {
+    return 'Kunde inte läsa urklipp. Tryck på Klistra in om telefonen frågar.';
+  }
+  if (!text.startsWith(TRANSFER_PREFIX)) return 'Hittade ingen inloggning i urklipp. Kopiera den först i Safari.';
+  const { error } = await sb().auth.refreshSession({ refresh_token: text.slice(TRANSFER_PREFIX.length) });
+  try {
+    await navigator.clipboard.writeText('');
+  } catch {
+    /* urklipp kunde inte tömmas, inte kritiskt */
+  }
+  return error ? 'Inloggningen gick inte att använda. Kopiera en ny i Safari och försök igen.' : null;
+}

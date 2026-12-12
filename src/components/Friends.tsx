@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { signOut } from '@/lib/auth';
+import { CopyLoginButton } from './AuthGate';
 import { compare, isNewForMe, profileById, visibleRecords, type CompareKey } from '@/lib/selectors';
 import { sortList } from '@/lib/filters';
 import type { Privacy } from '@/lib/types';
@@ -284,6 +285,7 @@ export function MyProfile() {
 
       {mode === 'database' ? (
         <section className="card">
+          <CopyLoginButton />
           <button type="button" className="btn btn-dark wide" onClick={() => signOut()}>
             Logga ut
           </button>
