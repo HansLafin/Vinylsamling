@@ -1,4 +1,5 @@
 'use client';
+import { SokTab } from './SokTab';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StoreProvider, useStore } from '@/lib/store';
 import { dbEnabled } from '@/lib/db';
@@ -9,7 +10,8 @@ import { StackProvider, useStack, type View } from './stack';
 import { CollectionTab } from './CollectionTab';
 import { EditRecord, RecordDetail } from './RecordDetail';
 import { ComparePanel, FriendPage, MyProfile } from './Friends';
-import { FotaTab, GuiderTab, LaterTab } from './OtherTabs';
+import { FotaTab, GuiderTab } from './OtherTabs';
+import { ButikerTab } from './ButikerTab';
 import { ImportPanel } from './Import';
 import { AppUiCtx, type AppUi, type Tab } from './appui';
 
@@ -82,7 +84,7 @@ function Shell() {
             <ErrorBanner />
             <header className="app-head">
               <span className="logo" aria-hidden>{Icon.records}</span>
-              Vinylsamling
+              MyVinylWorld
             </header>
             <main className="panes">
               <StackProvider>
@@ -97,12 +99,12 @@ function Shell() {
               </StackProvider>
               <StackProvider>
                 <Pane active={tab === 'sok'}>
-                  <LaterTab title="Sök" step={4} text="Smart sökning efter LP-utgåvor, artistens bästa album och butikskoll." />
+                  <SokTab />
                 </Pane>
               </StackProvider>
               <StackProvider>
                 <Pane active={tab === 'butiker'}>
-                  <LaterTab title="Butiker" step={7} text="Karta med skivbutiker och skivmässor i hela Sverige." />
+                  <ButikerTab active={tab === 'butiker'} />
                 </Pane>
               </StackProvider>
               <StackProvider>

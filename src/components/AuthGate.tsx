@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { loadAll, sb, friendlyError } from '@/lib/db';
-import { acceptInvite, sendLoginLink, signOut } from '@/lib/auth';
+import { acceptInvite, sendLoginLink, signInWithPassword, signOut } from '@/lib/auth';
 import { DbStoreProvider } from '@/lib/store';
 import type { AppData } from '@/lib/types';
 import { TurntableBg } from './Turntable';
@@ -30,7 +30,7 @@ function Frame({ children }: { children: ReactNode }) {
       <TurntableBg />
       <main className="auth-main">
         <h1 className="auth-logo">
-          <span className="logo" aria-hidden>{Icon.records}</span> Vinylsamling
+          <span className="logo" aria-hidden>{Icon.records}</span> MyVinylWorld
         </h1>
         {children}
       </main>
@@ -52,7 +52,46 @@ function LinkSent({ email, onBack }: { email: string; onBack: () => void }) {
   );
 }
 
-function Login() {
+function PasswordLogin({ onUseLink }: { onUseLink: () => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <form
+      className="card auth-card"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setErr(null);
+        const error = await signInWithPassword(email, password);
+        setBusy(false);
+        if (error) setErr(error);
+      }}
+    >
+      <h2>Logga in</h2>
+      <label className="erow">
+        <span className="flabel">E-post</span>
+        <input type="email" autoComplete="email" inputMode="email" autoCapitalize="off" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label className="erow">
+        <span className="flabel">Lösenord</span>
+        <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      {err && <p className="status-box">{err}</p>}
+      <button type="submit" className="btn btn-green wide" disabled={busy || !email || !password}>
+        {busy ? 'Loggar in …' : 'Logga in'}
+      </button>
+      <p className="center">
+        <button type="button" className="textlink" onClick={onUseLink}>
+          Logga in med e-postlänk i stället
+        </button>
+      </p>
+    </form>
+  );
+}
+
+function LinkLogin({ onBack }: { onBack: () => void }) {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -72,7 +111,7 @@ function Login() {
       }}
     >
       <h2>
-        Logga in <Info text="Inga lösenord. Du får en länk till din e-post som loggar in dig. Du förblir inloggad på telefonen." />
+        Logga in med e-postlänk <Info text="Du får en länk till din e-post som loggar in dig." />
       </h2>
       <label className="erow">
         <span className="flabel">E-post</span>
@@ -82,17 +121,26 @@ function Login() {
       <button type="submit" className="btn btn-green wide" disabled={busy || !email}>
         Skicka inloggningslänk
       </button>
+      <p className="center">
+        <button type="button" className="textlink" onClick={onBack}>
+          Tillbaka till lösenord
+        </button>
+      </p>
     </form>
   );
+}
+
+function Login() {
+  const [useLink, setUseLink] = useState(false);
+  return useLink ? <LinkLogin onBack={() => setUseLink(false)} /> : <PasswordLogin onUseLink={() => setUseLink(true)} />;
 }
 
 function AcceptInvite({ code }: { code: string }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (sent) return <LinkSent email={email} onBack={() => setSent(false)} />;
   return (
     <form
       className="card auth-card"
@@ -100,27 +148,30 @@ function AcceptInvite({ code }: { code: string }) {
         e.preventDefault();
         setBusy(true);
         setErr(null);
-        const error = await acceptInvite(code, name, email);
+        const error = await acceptInvite(code, name, email, password);
         setBusy(false);
         if (error) setErr(error);
-        else setSent(true);
       }}
     >
       <h2>Välkommen!</h2>
-      <p className="muted">Du har fått en inbjudan till Vinylsamling. Välj ditt namn och skriv din e-post.</p>
+      <p className="muted">Du har fått en inbjudan till MyVinylWorld. Välj ditt namn, din e-post och ett lösenord.</p>
       <label className="erow">
         <span className="flabel">Ditt namn</span>
         <input autoComplete="given-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="erow">
+        <span className="flabel">E-post</span>
+        <input type="email" autoComplete="email" inputMode="email" autoCapitalize="off" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label className="erow">
         <span className="flabel">
-          E-post <Info text="Du loggar in med en länk som skickas hit. Inga lösenord." />
+          Lösenord <Info text="Minst 8 tecken. iPhone kan föreslå och spara ett starkt lösenord åt dig." />
         </span>
-        <input type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       {err && <p className="status-box">{err}</p>}
-      <button type="submit" className="btn btn-green wide" disabled={busy || !name.trim() || !email}>
-        Skapa mitt konto
+      <button type="submit" className="btn btn-green wide" disabled={busy || !name.trim() || !email || password.length < 8}>
+        {busy ? 'Skapar konto …' : 'Skapa mitt konto'}
       </button>
     </form>
   );

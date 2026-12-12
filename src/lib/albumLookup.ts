@@ -10,6 +10,8 @@ import { normalize } from './match';
 export interface AlbumInfo {
   coverUrl: string | null;
   spotifyAlbumId: string | null;
+  /** Albumet hos Apple Music; telefonen kan själv fråga Odesli om Spotify med den. */
+  appleUrl: string | null;
   source: string[];
 }
 
@@ -75,19 +77,39 @@ async function odesliSpotify(f: Fetch, itunesUrl: string): Promise<string | null
   return spotifyIdFromUrl(data.linksByPlatform?.spotify?.url);
 }
 
-async function coverArtArchive(f: Fetch, artist: string, title: string): Promise<string | null> {
+type ReleaseGroup = { id: string; title: string; score?: number; 'artist-credit'?: { name: string }[] };
+const MB_HEADERS = { 'User-Agent': UA, Accept: 'application/json' };
+
+async function mbReleaseGroup(f: Fetch, artist: string, title: string): Promise<ReleaseGroup | null> {
   const q = encodeURIComponent(`releasegroup:"${cleanTitle(title)}" AND artist:"${artist}"`);
-  const res = await f(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=5`, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+  const res = await f(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=5`, { headers: MB_HEADERS });
   if (!res.ok) return null;
-  const data = (await res.json()) as { 'release-groups'?: { id: string; title: string; score?: number; 'artist-credit'?: { name: string }[] }[] };
-  const hit = (data['release-groups'] ?? []).find(
-    (g) => (g.score ?? 0) >= 90 && normalize(cleanTitle(g.title)) === normalize(cleanTitle(title)) &&
-      (g['artist-credit'] ?? []).some((c) => normalize(c.name) === normalize(artist)),
+  const data = (await res.json()) as { 'release-groups'?: ReleaseGroup[] };
+  return (
+    (data['release-groups'] ?? []).find(
+      (g) => (g.score ?? 0) >= 90 && normalize(cleanTitle(g.title)) === normalize(cleanTitle(title)) &&
+        (g['artist-credit'] ?? []).some((c) => normalize(c.name) === normalize(artist)),
+    ) ?? null
   );
-  if (!hit) return null;
-  const url = `https://coverartarchive.org/release-group/${hit.id}/front-500`;
+}
+
+async function coverArtArchive(f: Fetch, group: ReleaseGroup): Promise<string | null> {
+  const url = `https://coverartarchive.org/release-group/${group.id}/front-500`;
   const head = await f(url, { method: 'HEAD', redirect: 'manual' });
   return head.status >= 200 && head.status < 400 ? url : null;
+}
+
+/** MusicBrainz-utgåvor har ofta en länk till Spotify-albumet. */
+async function musicbrainzSpotify(f: Fetch, group: ReleaseGroup): Promise<string | null> {
+  const res = await f(`https://musicbrainz.org/ws/2/release?release-group=${group.id}&inc=url-rels&fmt=json&limit=50`, { headers: MB_HEADERS });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { releases?: { relations?: { url?: { resource?: string } }[] }[] };
+  for (const r of data.releases ?? [])
+    for (const rel of r.relations ?? []) {
+      const id = spotifyIdFromUrl(rel.url?.resource);
+      if (id) return id;
+    }
+  return null;
 }
 
 interface SpotifyAlbum {
@@ -134,7 +156,7 @@ async function spotifySearch(f: Fetch, artist: string, title: string, id: string
 }
 
 export async function lookupAlbum(f: Fetch, artist: string, title: string, keys?: { spotifyId?: string; spotifySecret?: string }): Promise<AlbumInfo> {
-  const out: AlbumInfo = { coverUrl: null, spotifyAlbumId: null, source: [] };
+  const out: AlbumInfo = { coverUrl: null, spotifyAlbumId: null, appleUrl: null, source: [] };
   if (keys?.spotifyId && keys.spotifySecret) {
     try {
       out.spotifyAlbumId = await spotifySearch(f, artist, title, keys.spotifyId, keys.spotifySecret);
@@ -149,16 +171,24 @@ export async function lookupAlbum(f: Fetch, artist: string, title: string, keys?
     out.coverUrl = hit.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.');
     out.source.push('iTunes');
   }
+  out.appleUrl = hit?.collectionViewUrl ?? null;
   if (hit?.collectionViewUrl && !out.spotifyAlbumId) {
     try {
       out.spotifyAlbumId = await odesliSpotify(f, hit.collectionViewUrl);
       if (out.spotifyAlbumId) out.source.push('Odesli');
     } catch {}
   }
-  if (!out.coverUrl) {
+  if (!out.coverUrl || !out.spotifyAlbumId) {
     try {
-      out.coverUrl = await coverArtArchive(f, artist, title);
-      if (out.coverUrl) out.source.push('Cover Art Archive');
+      const group = await mbReleaseGroup(f, artist, title);
+      if (group && !out.spotifyAlbumId) {
+        out.spotifyAlbumId = await musicbrainzSpotify(f, group);
+        if (out.spotifyAlbumId) out.source.push('MusicBrainz');
+      }
+      if (group && !out.coverUrl) {
+        out.coverUrl = await coverArtArchive(f, group);
+        if (out.coverUrl) out.source.push('Cover Art Archive');
+      }
     } catch {}
   }
   return out;
