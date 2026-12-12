@@ -62,6 +62,7 @@ const releaseToRow = (r: Omit<Release, 'id'>) => ({
   label_design: r.labelDesign ?? null,
   barcode: r.barcode ?? null,
   cover_url: r.coverUrl ?? null,
+  mb_release_group_id: r.mbReleaseGroupId ?? null,
 });
 
 export async function loadAll(userId: string): Promise<AppData> {

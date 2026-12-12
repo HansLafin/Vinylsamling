@@ -1,4 +1,5 @@
 'use client';
+import { SokTab } from './SokTab';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StoreProvider, useStore } from '@/lib/store';
 import { dbEnabled } from '@/lib/db';
@@ -97,7 +98,7 @@ function Shell() {
               </StackProvider>
               <StackProvider>
                 <Pane active={tab === 'sok'}>
-                  <LaterTab title="Sök" step={4} text="Smart sökning efter LP-utgåvor, artistens bästa album och butikskoll." />
+                  <SokTab />
                 </Pane>
               </StackProvider>
               <StackProvider>
