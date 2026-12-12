@@ -85,7 +85,7 @@ function PasteLogin() {
   return (
     <div className="card auth-card">
       <h2>Redan inloggad i Safari?</h2>
-      <p className="muted">Öppna appen i Safari, gå till Vänner och tryck Flytta inloggning till hemskärmsappen. Kom sedan tillbaka hit.</p>
+      <p className="muted">Öppna appen i Safari, tryck på din bild (Jag) högst upp, scrolla ner och tryck Flytta inloggning till hemskärmsappen. Kom sedan tillbaka hit.</p>
       {err && <p className="status-box">{err}</p>}
       <button
         type="button"
