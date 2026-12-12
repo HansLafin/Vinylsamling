@@ -1,0 +1,142 @@
+'use client';
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
+import type { Profile, Release } from '@/lib/types';
+
+/* ---------- i-ikoner: bara en öppen åt gången i hela appen ---------- */
+const InfoCtx = createContext<{ open: string | null; setOpen: (id: string | null) => void }>({ open: null, setOpen: () => {} });
+
+export function InfoProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return <InfoCtx.Provider value={{ open, setOpen }}>{children}</InfoCtx.Provider>;
+}
+
+/** Liten grön rund i-ikon. Texten visas under raden den sitter på. */
+export function Info({ text, label = 'Mer information' }: { text: ReactNode; label?: string }) {
+  const id = useId();
+  const { open, setOpen } = useContext(InfoCtx);
+  const isOpen = open === id;
+  return (
+    <>
+      <button type="button" className="info" aria-label={label} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : id)}>
+        i
+      </button>
+      {isOpen && (
+        <span className="info-pop" role="note">
+          <span>{text}</span>
+          <button type="button" className="info-x" aria-label="Stäng" onClick={() => setOpen(null)}>
+            ✕
+          </button>
+        </span>
+      )}
+    </>
+  );
+}
+
+export function useCloseInfo() {
+  const { setOpen } = useContext(InfoCtx);
+  return () => setOpen(null);
+}
+
+/* ---------- Grön X Stäng ---------- */
+export function CloseButton({ onClick, label = 'Stäng' }: { onClick: () => void; label?: string }) {
+  return (
+    <button type="button" className="btn btn-green btn-close" onClick={onClick}>
+      <span aria-hidden>✕</span> {label}
+    </button>
+  );
+}
+
+/* ---------- Omslag (platshållare tills riktiga omslag hämtas i steg 2) ---------- */
+function hash(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+export function Cover({ release, size }: { release: Pick<Release, 'artist' | 'title' | 'coverUrl'>; size?: number }) {
+  if (release.coverUrl) return <img className="cover" src={release.coverUrl} alt="" style={size ? { width: size } : undefined} />;
+  const h = hash(release.artist + release.title);
+  const hue = h % 360;
+  const hue2 = (hue + 40 + (h % 80)) % 360;
+  const style = (h >> 3) % 3;
+  return (
+    <svg className="cover" viewBox="0 0 100 100" role="img" aria-label={`${release.artist} – ${release.title}`} style={size ? { width: size } : undefined}>
+      <defs>
+        <linearGradient id={`g${h}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={`hsl(${hue} 55% 38%)`} />
+          <stop offset="1" stopColor={`hsl(${hue2} 60% 18%)`} />
+        </linearGradient>
+      </defs>
+      <rect width="100" height="100" fill={`url(#g${h})`} />
+      {style === 0 && <circle cx="70" cy="34" r="22" fill={`hsl(${hue2} 70% 60% / .35)`} />}
+      {style === 1 && <rect x="12" y="12" width="76" height="40" fill={`hsl(${hue} 70% 70% / .18)`} />}
+      {style === 2 && <path d="M0 70 L50 30 L100 70 L100 100 L0 100Z" fill={`hsl(${hue2} 70% 65% / .22)`} />}
+    </svg>
+  );
+}
+
+/* ---------- Profilbild ---------- */
+export function Avatar({ profile, size = 44, ring = false, dot = false }: { profile: Profile; size?: number; ring?: boolean; dot?: boolean }) {
+  return (
+    <span className={'avatar' + (ring ? ' ring' : '')} style={{ width: size, height: size, background: profile.color, fontSize: size * 0.42 }}>
+      {profile.name.slice(0, 1).toUpperCase()}
+      {dot && <span className="dot" aria-label="Nya skivor" />}
+    </span>
+  );
+}
+
+/* ---------- Ikoner för flikarna (gröna) ---------- */
+export const Icon = {
+  records: (
+    <svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="2.5" fill="currentColor" /><path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.4" opacity=".6" /></svg>
+  ),
+  camera: (
+    <svg viewBox="0 0 24 24" aria-hidden><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><circle cx="12" cy="13.2" r="3.4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+  ),
+  search: (
+    <svg viewBox="0 0 24 24" aria-hidden><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m15 15 5 5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+  ),
+  store: (
+    <svg viewBox="0 0 24 24" aria-hidden><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="10" r="2.4" fill="currentColor" /></svg>
+  ),
+  guide: (
+    <svg viewBox="0 0 24 24" aria-hidden><path d="M5 4h9a5 5 0 0 1 5 5v11H10a5 5 0 0 1-5-5z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M9 9h6M9 13h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+  ),
+};
+
+/* ---------- Bekräftelsedialog (inbyggd, ingen confirm()) ---------- */
+export function Confirm({ text, yes, onYes, onNo }: { text: string; yes: string; onYes: () => void; onNo: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onNo();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onNo]);
+  return (
+    <div className="dialog-bg" role="dialog" aria-modal="true">
+      <div className="dialog">
+        <p>{text}</p>
+        <div className="row-btns">
+          <button type="button" className="btn btn-dark" onClick={onNo}>
+            Avbryt
+          </button>
+          <button type="button" className="btn btn-danger" onClick={onYes}>
+            {yes}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Segmenterat val: valt = grönt med vit text. */
+export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="seg" role="tablist" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="tab" aria-selected={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}

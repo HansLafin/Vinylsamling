@@ -1,0 +1,10 @@
+{
+  "name": "Vinylsamling",
+  "short_name": "Vinylsamling",
+  "lang": "sv-SE",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070807",
+  "theme_color": "#070807",
+  "icons": []
+}
