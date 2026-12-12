@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { loadAll, sb, friendlyError } from '@/lib/db';
-import { acceptInvite, sendLoginLink, signOut, isStandalone, copyLoginForHomeScreen, pasteLoginFromClipboard, loginFromTransferText } from '@/lib/auth';
+import { acceptInvite, sendLoginLink, signInWithPassword, signOut } from '@/lib/auth';
 import { DbStoreProvider } from '@/lib/store';
 import type { AppData } from '@/lib/types';
 import { TurntableBg } from './Turntable';
@@ -52,86 +52,46 @@ function LinkSent({ email, onBack }: { email: string; onBack: () => void }) {
   );
 }
 
-/** I Safari: kopiera inloggningen så att hemskärmsappen kan använda den. Visas inte i hemskärmsappen. */
-export function CopyLoginButton() {
-  const [show, setShow] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => setShow(!isStandalone()), []);
-  if (!show) return null;
-  return (
-    <div className="erow">
-      <button
-        type="button"
-        className="btn btn-green wide"
-        onClick={async () => {
-          const error = await copyLoginForHomeScreen();
-          setMsg(error ?? 'Kopierat! Öppna appen från hemskärmen och tryck på Klistra in inloggning.');
-        }}
-      >
-        Flytta inloggning till hemskärmsappen
-      </button>
-      <Info text="Appen på hemskärmen delar inte inloggning med Safari. Tryck här, öppna sedan appen från hemskärmen och tryck Klistra in inloggning." />
-      {msg && <p className="status-box">{msg}</p>}
-    </div>
-  );
-}
-
-function PasteLogin() {
-  const [pasted, setPasted] = useState('');
-  const [show, setShow] = useState(false);
+function PasswordLogin({ onUseLink }: { onUseLink: () => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => setShow(isStandalone()), []);
-  if (!show) return null;
   return (
-    <div className="card auth-card">
-      <h2>Redan inloggad i Safari?</h2>
-      <p className="muted">Öppna appen i Safari, tryck på din bild (Jag) högst upp, scrolla ner och tryck Flytta inloggning till hemskärmsappen. Kom sedan tillbaka hit.</p>
+    <form
+      className="card auth-card"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setErr(null);
+        const error = await signInWithPassword(email, password);
+        setBusy(false);
+        if (error) setErr(error);
+      }}
+    >
+      <h2>Logga in</h2>
       <label className="erow">
-        <span className="flabel">Håll fingret här och välj Klistra in</span>
-        <textarea
-          rows={2}
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          value={pasted}
-          disabled={busy}
-          onChange={async (e) => {
-            const v = e.target.value;
-            setPasted(v);
-            if (v.trim().length > 20) {
-              setBusy(true);
-              setErr(null);
-              const error = await loginFromTransferText(v);
-              setBusy(false);
-              if (error) {
-                setErr(error);
-                setPasted('');
-              }
-            }
-          }}
-        />
+        <span className="flabel">E-post</span>
+        <input type="email" autoComplete="email" inputMode="email" autoCapitalize="off" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label className="erow">
+        <span className="flabel">Lösenord</span>
+        <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       {err && <p className="status-box">{err}</p>}
-      <button
-        type="button"
-        className="btn btn-dark wide"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setErr(null);
-          const error = await pasteLoginFromClipboard();
-          setBusy(false);
-          if (error) setErr(error);
-        }}
-      >
-        Klistra in inloggning
+      <button type="submit" className="btn btn-green wide" disabled={busy || !email || !password}>
+        {busy ? 'Loggar in …' : 'Logga in'}
       </button>
-    </div>
+      <p className="center">
+        <button type="button" className="linkbtn muted" onClick={onUseLink} style={{ background: 'none', border: 0, textDecoration: 'underline', padding: 8, color: 'inherit' }}>
+          Logga in med e-postlänk i stället
+        </button>
+      </p>
+    </form>
   );
 }
 
-function Login() {
+function LinkLogin({ onBack }: { onBack: () => void }) {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -151,7 +111,7 @@ function Login() {
       }}
     >
       <h2>
-        Logga in <Info text="Inga lösenord. Du får en länk till din e-post som loggar in dig. Du förblir inloggad på telefonen." />
+        Logga in med e-postlänk <Info text="Du får en länk till din e-post som loggar in dig." />
       </h2>
       <label className="erow">
         <span className="flabel">E-post</span>
@@ -161,8 +121,18 @@ function Login() {
       <button type="submit" className="btn btn-green wide" disabled={busy || !email}>
         Skicka inloggningslänk
       </button>
+      <p className="center">
+        <button type="button" onClick={onBack} style={{ background: 'none', border: 0, textDecoration: 'underline', padding: 8, color: 'inherit' }}>
+          Tillbaka till lösenord
+        </button>
+      </p>
     </form>
   );
+}
+
+function Login() {
+  const [useLink, setUseLink] = useState(false);
+  return useLink ? <LinkLogin onBack={() => setUseLink(false)} /> : <PasswordLogin onUseLink={() => setUseLink(true)} />;
 }
 
 function AcceptInvite({ code }: { code: string }) {
@@ -233,7 +203,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [userId]);
 
   if (session === undefined) return <Frame><p className="muted center">Laddar …</p></Frame>;
-  if (!session) return <Frame>{invite ? <AcceptInvite code={invite} /> : <><PasteLogin /><Login /></>}</Frame>;
+  if (!session) return <Frame>{invite ? <AcceptInvite code={invite} /> : <Login />}</Frame>;
   if (err)
     return (
       <Frame>
