@@ -1,6 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { StoreProvider } from '@/lib/store';
+import { StoreProvider, useStore } from '@/lib/store';
+import { dbEnabled } from '@/lib/db';
+import { AuthGate } from './AuthGate';
 import { Icon, InfoProvider } from './ui';
 import { TurntableBg } from './Turntable';
 import { StackProvider, useStack, type View } from './stack';
@@ -45,7 +47,7 @@ function Pane({ active, children }: { active: boolean; children: ReactNode }) {
   );
 }
 
-export default function App() {
+function Shell() {
   const [tab, setTab] = useState<Tab>('samlingen');
   const [justAdded, setJustAdded] = useState<AppUi['justAdded']>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -71,11 +73,11 @@ export default function App() {
   }, [tab]);
 
   return (
-    <StoreProvider>
       <InfoProvider>
         <AppUiCtx.Provider value={ui}>
           <div className="app" ref={rootRef}>
             <TurntableBg />
+            <ErrorBanner />
             <header className="app-head">
               <span className="logo" aria-hidden>{Icon.records}</span>
               Vinylsamling
@@ -118,6 +120,33 @@ export default function App() {
           </div>
         </AppUiCtx.Provider>
       </InfoProvider>
-    </StoreProvider>
+  );
+}
+
+function ErrorBanner() {
+  const { error, clearError } = useStore();
+  if (!error) return null;
+  return (
+    <div className="error-banner" role="alert">
+      <span>{error}</span>
+      <button type="button" className="info-x" aria-label="Stäng" onClick={clearError}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
+export default function App() {
+  if (!dbEnabled) {
+    return (
+      <StoreProvider>
+        <Shell />
+      </StoreProvider>
+    );
+  }
+  return (
+    <AuthGate>
+      <Shell />
+    </AuthGate>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
+import { signOut } from '@/lib/auth';
 import { compare, isNewForMe, profileById, visibleRecords, type CompareKey } from '@/lib/selectors';
 import { sortList } from '@/lib/filters';
 import type { Privacy } from '@/lib/types';
@@ -16,7 +17,9 @@ export function FriendPage({ friendId }: { friendId: string }) {
   const [seenBefore] = useState(() => friend?.lastSeenByMe ?? null);
   useEffect(() => {
     dispatch({ type: 'markSeen', friendId });
-  }, [dispatch, friendId]);
+    // Bara en gång per öppnad vänsida.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [friendId]);
   const [seg, setSeg] = useState<'owned' | 'wanted'>('owned');
 
   const list = useMemo(() => (friend ? visibleRecords(data, me.id, friendId, seg) : []), [data, me.id, friendId, seg, friend]);
@@ -120,7 +123,10 @@ const PRIVACY_ROWS: { key: keyof Privacy; label: string }[] = [
 ];
 
 export function MyProfile() {
-  const { data, me, dispatch } = useStore();
+  const { data, me, dispatch, mode, createInvite } = useStore();
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
   const { pop, push } = useStack();
   const [confirm, setConfirm] = useState<{ text: string; yes: string; run: () => void } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -224,15 +230,21 @@ export function MyProfile() {
             </div>
           ))}
           {activeInvites.map((i) => {
-            const link = `https://vinylsamling.app/inbjudan/${i.code}`;
+            const code = codes[i.id] || i.code;
+            const link = code ? `${location.origin}${location.pathname}?inbjudan=${code}` : '';
             return (
               <div key={i.id} className="invite">
-                <span className="muted">Inbjudan, gäller till {new Date(i.validUntil).toLocaleDateString('sv-SE')}</span>
-                <code>{link}</code>
+                <span className="muted">
+                  Inbjudan, gäller till {new Date(i.validUntil).toLocaleDateString('sv-SE')}
+                  {!link && ' · länken visades när den skapades'}
+                </span>
+                {link && <code>{link}</code>}
                 <div className="row-btns">
-                  <button type="button" className="btn btn-green btn-sm" onClick={() => copy(link, i.id)}>
-                    {copied === i.id ? 'Kopierad' : copied === 'fail-' + i.id ? 'Kunde inte kopiera' : 'Kopiera länk'}
-                  </button>
+                  {link && (
+                    <button type="button" className="btn btn-green btn-sm" onClick={() => copy(link, i.id)}>
+                      {copied === i.id ? 'Kopierad' : copied === 'fail-' + i.id ? 'Kunde inte kopiera, markera och kopiera texten' : 'Kopiera länk'}
+                    </button>
+                  )}
                   <button type="button" className="btn btn-dark btn-sm" onClick={() => dispatch({ type: 'revokeInvite', id: i.id })}>
                     Återkalla
                   </button>
@@ -241,14 +253,38 @@ export function MyProfile() {
             );
           })}
           <div className="row-btns">
-            <button type="button" className="btn btn-green" disabled={full} onClick={() => dispatch({ type: 'createInvite', id: uid(), code: uid() + uid() })}>
+            <button
+              type="button"
+              className="btn btn-green"
+              disabled={full || busy}
+              onClick={async () => {
+                setBusy(true);
+                setInviteError(null);
+                try {
+                  const inv = await createInvite();
+                  setCodes((c) => ({ ...c, [inv.id]: inv.code }));
+                } catch (e) {
+                  setInviteError((e as Error).message || 'Kunde inte skapa inbjudan.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
               Bjud in vän
             </button>
-            <Info text={full ? 'Max 5 vänner, räknat med väntande inbjudningar. Ta bort en vän eller återkalla en inbjudan för att bjuda in någon ny.' : 'Skapar en personlig länk som du skickar själv. Den gäller en person, en gång, i 7 dagar. I förhandsvisningen är länken bara ett exempel.'} />
+            {inviteError && <p className="status-box">{inviteError}</p>}
+            <Info text={full ? 'Max 5 vänner, räknat med väntande inbjudningar. Ta bort en vän eller återkalla en inbjudan för att bjuda in någon ny.' : 'Skapar en personlig länk som du skickar själv. Den gäller en person, en gång, i 7 dagar. Länken visas bara nu, så kopiera den direkt.'} />
           </div>
         </section>
       )}
 
+      {mode === 'database' ? (
+        <section className="card">
+          <button type="button" className="btn btn-dark wide" onClick={() => signOut()}>
+            Logga ut
+          </button>
+        </section>
+      ) : (
       <section className="card">
         <h2>Förhandsvisning</h2>
         <button
@@ -259,6 +295,7 @@ export function MyProfile() {
           Återställ testdata
         </button>
       </section>
+      )}
 
       {confirm && (
         <Confirm
