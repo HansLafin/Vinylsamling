@@ -29,3 +29,26 @@ describe('albumuppslag', () => {
     expect(r).toMatchObject({ coverUrl: null, spotifyAlbumId: null });
   });
 });
+
+describe('spotify-sökning med nycklar', () => {
+  it('väljer albumet före deluxe och singel', async () => {
+    const { pickSpotify } = await import('../src/lib/albumLookup');
+    const items = [
+      { id: 'a'.repeat(22), name: 'Behaviour: Further Listening 1990-1991 (2018 Remaster)', album_type: 'album', artists: [{ name: 'Pet Shop Boys' }] },
+      { id: 'b'.repeat(22), name: 'Behaviour', album_type: 'single', artists: [{ name: 'Pet Shop Boys' }] },
+      { id: 'c'.repeat(22), name: 'Behaviour (2018 Remaster)', album_type: 'album', artists: [{ name: 'Pet Shop Boys' }] },
+    ];
+    expect(pickSpotify(items, 'Pet Shop Boys', 'Behaviour')?.id).toBe('c'.repeat(22));
+  });
+  it('använder Spotify före Odesli när nycklar finns', async () => {
+    const f = async (url: string) => {
+      if (url.startsWith('https://accounts.spotify.com')) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }));
+      if (url.startsWith('https://api.spotify.com')) return new Response(JSON.stringify({ albums: { items: [{ id: 'd'.repeat(22), name: 'Arrival', album_type: 'album', artists: [{ name: 'ABBA' }] }] } }));
+      if (url.startsWith('https://itunes.apple.com')) return new Response(JSON.stringify({ results: [] }));
+      if (url.startsWith('https://musicbrainz.org')) return new Response(JSON.stringify({ 'release-groups': [] }));
+      throw new Error('ska inte anropas: ' + url);
+    };
+    const r = await lookupAlbum(f, 'ABBA', 'Arrival', { spotifyId: 'x', spotifySecret: 'y' });
+    expect(r.spotifyAlbumId).toBe('d'.repeat(22));
+  });
+});
