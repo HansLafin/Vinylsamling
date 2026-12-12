@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { loadAll, sb, friendlyError } from '@/lib/db';
-import { acceptInvite, sendLoginLink, signOut, isStandalone, copyLoginForHomeScreen, pasteLoginFromClipboard } from '@/lib/auth';
+import { acceptInvite, sendLoginLink, signOut, isStandalone, copyLoginForHomeScreen, pasteLoginFromClipboard, loginFromTransferText } from '@/lib/auth';
 import { DbStoreProvider } from '@/lib/store';
 import type { AppData } from '@/lib/types';
 import { TurntableBg } from './Turntable';
@@ -77,6 +77,7 @@ export function CopyLoginButton() {
 }
 
 function PasteLogin() {
+  const [pasted, setPasted] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -86,10 +87,35 @@ function PasteLogin() {
     <div className="card auth-card">
       <h2>Redan inloggad i Safari?</h2>
       <p className="muted">Öppna appen i Safari, tryck på din bild (Jag) högst upp, scrolla ner och tryck Flytta inloggning till hemskärmsappen. Kom sedan tillbaka hit.</p>
+      <label className="erow">
+        <span className="flabel">Håll fingret här och välj Klistra in</span>
+        <textarea
+          rows={2}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={pasted}
+          disabled={busy}
+          onChange={async (e) => {
+            const v = e.target.value;
+            setPasted(v);
+            if (v.trim().length > 20) {
+              setBusy(true);
+              setErr(null);
+              const error = await loginFromTransferText(v);
+              setBusy(false);
+              if (error) {
+                setErr(error);
+                setPasted('');
+              }
+            }
+          }}
+        />
+      </label>
       {err && <p className="status-box">{err}</p>}
       <button
         type="button"
-        className="btn btn-green wide"
+        className="btn btn-dark wide"
         disabled={busy}
         onClick={async () => {
           setBusy(true);
