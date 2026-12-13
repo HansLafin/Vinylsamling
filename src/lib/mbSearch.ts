@@ -114,6 +114,23 @@ export async function searchAll(f: Fetch, q: string): Promise<{ artists: SearchA
   return { artists, albums };
 }
 
+/** Hitta artisten för "Artistens bästa album". Efternamn räcker ("Springsteen"). */
+export async function findArtists(f: Fetch, q: string): Promise<SearchArtist[]> {
+  const query = cleanQuery(q.replace(/\b(bästa|basta|album|skivor|lp)\b/gi, ' '));
+  if (query.length < 2) return [];
+  const d = await get<{ artists?: { id: string; name: string; score?: number; country?: string; disambiguation?: string }[] }>(
+    f,
+    `${MB}/artist/?query=${encodeURIComponent(query)}&fmt=json&limit=8`,
+  );
+  const words = normalize(query).split(' ').filter(Boolean);
+  const list = (d.artists ?? [])
+    .filter((x) => (x.score ?? 0) >= 60 || words.every((w) => normalize(x.name).includes(w)))
+    .map((x) => ({ mbid: x.id, name: x.name, info: x.disambiguation || x.country || null, score: x.score ?? 0, all: words.every((w) => normalize(x.name).includes(w)) }));
+  // Namn som innehåller alla sökord först, sedan MusicBrainz egen poäng.
+  list.sort((a, b) => Number(b.all) - Number(a.all) || b.score - a.score);
+  return list.slice(0, 5).map(({ mbid, name, info }) => ({ mbid, name, info }));
+}
+
 /**
  * Artistens bästa album enligt MusicBrainz-användarnas betyg. Bara studioalbum
  * (inga samlingar, liveskivor eller singlar). Album med få röster hamnar längre ner.

@@ -41,3 +41,21 @@ describe('MusicBrainz-sökning', () => {
     await expect(bestAlbums(async () => new Response('{}'), 'x; drop')).rejects.toThrow();
   });
 });
+
+import { findArtists } from '../src/lib/mbSearch';
+describe('hitta artist för bästa album', () => {
+  it('efternamn räcker och sökorden "bästa album" ignoreras', async () => {
+    let asked = '';
+    const f = async (u: string) => {
+      asked = decodeURIComponent(u);
+      return new Response(JSON.stringify({ artists: [
+        { id: 'a', name: 'Springsteen Tribute Band', score: 70 },
+        { id: 'b', name: 'Bruce Springsteen', score: 100, country: 'US' },
+        { id: 'c', name: 'Annan', score: 40 },
+      ] }), { status: 200 });
+    };
+    const list = await findArtists(f, 'Springsteen bästa album');
+    expect(asked).toContain('query=Springsteen&');
+    expect(list.map((x) => x.name)).toEqual(['Bruce Springsteen', 'Springsteen Tribute Band']);
+  });
+});

@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: 'MyVinylWorld',
   description: 'Din vinylsamling och önskelista.',
   manifest: `${base}/manifest.webmanifest`,
+  metadataBase: new URL('https://hanslafin.github.io'),
+  openGraph: { title: 'MyVinylWorld', description: 'Din vinylsamling och önskelista.', images: [{ url: `${base}/og.png`, width: 1200, height: 630 }] },
   icons: { apple: `${base}/apple-touch-icon.png`, icon: `${base}/icon-192.png` },
   appleWebApp: { capable: true, title: 'MyVinylWorld', statusBarStyle: 'black-translucent' },
 };

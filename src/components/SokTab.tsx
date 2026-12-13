@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
 import { PREVIEW } from '@/lib/store';
-import { bestAlbums, Busy, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
+import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
 import type { Profile } from '@/lib/types';
 import { Avatar, CloseButton, Cover, Info } from './ui';
 import { useAppUi } from './appui';
@@ -105,13 +105,16 @@ export function SokTab() {
     setRes(null);
     setPick(null);
     run(
-      () => searchAll(mbFetch, t),
+      () => findArtists(mbFetch, t),
       (d) => {
-        const artists = (d as Result).artists;
-        const exact = artists.filter((a) => normalize(a.name) === normalize(t));
-        if (exact.length === 1 || (artists.length === 1 && !exact.length)) showBest(exact[0] ?? artists[0]);
-        else if (artists.length) setPick(exact.length ? exact : artists);
-        else setError('Ingen artist med det namnet hittades. Prova att stava på ett annat sätt.');
+        const artists = d as SearchArtist[];
+        const words = normalize(t).split(' ').filter(Boolean);
+        const strong = artists.filter((a) => words.every((w) => normalize(a.name).includes(w)));
+        const first = strong[0] ?? artists[0];
+        if (first) {
+          showBest(first);
+          setPick(artists.filter((a) => a.mbid !== first.mbid));
+        } else setError('Ingen artist med det namnet hittades. Prova att stava på ett annat sätt.');
       },
     );
   };
@@ -237,12 +240,12 @@ export function SokTab() {
       {loading && <p className="status-box">Söker …</p>}
       {error && <p className="status-box">{error}</p>}
 
-      {pick && !best && (
+      {pick && pick.length > 0 && best && (
         <section className="card">
-          <h2>Vilken artist menar du?</h2>
+          <h2>Menade du någon annan?</h2>
           <div className="chips">
             {pick.map((a) => (
-              <button key={a.mbid} type="button" className="chip on" onClick={() => showBest(a)}>
+              <button key={a.mbid} type="button" className="chip on" onClick={() => { setPick((p) => [...(p ?? []).filter((x) => x.mbid !== a.mbid)]); showBest(a); }}>
                 {a.name}
                 {a.info ? ` (${a.info})` : ''}
               </button>
@@ -268,7 +271,7 @@ export function SokTab() {
             {res.artists.length > 0 && (
               <div className="chips">
                 {res.artists.map((a) => (
-                  <button key={a.mbid} type="button" className="chip on" onClick={() => showBest(a)}>
+                  <button key={a.mbid} type="button" className="chip on" onClick={() => { setPick((p) => [...(p ?? []).filter((x) => x.mbid !== a.mbid)]); showBest(a); }}>
                     ★ {genitive(a.name)} bästa album{a.info ? ` (${a.info})` : ''}
                   </button>
                 ))}
