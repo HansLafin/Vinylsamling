@@ -308,7 +308,7 @@ function FetchCover({ recordId, artist, title, cover }: { recordId: string; arti
     <div className="fetch-cover">
       <button
         type="button"
-        className="btn btn-dark btn-sm"
+        className="btn btn-green btn-sm"
         disabled={state === 'busy' || searching}
         onClick={async () => {
           setState('busy');
