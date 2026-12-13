@@ -159,7 +159,25 @@ export function FotaTab() {
           </button>
         </form>
         {busy && <p className="status-box">{busy}</p>}
-        {msg && <p className="status-box">{msg}</p>}
+        {msg && (
+          <div className="status-box">
+            <p>{msg}</p>
+            {!manual && (
+              <button
+                type="button"
+                className="btn btn-green btn-sm"
+                onClick={() => {
+                  setManual(true);
+                  setMsg(null);
+                  setTimeout(() => document.getElementById('manuell')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                }}
+              >
+                Fortsätt utan streckkod
+              </button>
+            )}
+          </div>
+        )}
+        <p className="muted small">Streckkoden är frivillig. Saknas den, eller hittas den inte, skriv in skivan manuellt.</p>
         {hits && (
           <>
             <p className="muted small">Välj den som stämmer med din skiva. Kolla land och skivbolag på etiketten.</p>
@@ -199,7 +217,7 @@ export function FotaTab() {
           Skriv in manuellt
         </button>
       ) : (
-        <section className="card">
+        <section className="card" id="manuell">
           <div className="sheet-head">
             <h2>{extra.mbReleaseGroupId ? 'Stämmer uppgifterna?' : 'Skriv in manuellt'}</h2>
             <button type="button" className="btn btn-green btn-close" onClick={reset}>
