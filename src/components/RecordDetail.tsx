@@ -5,7 +5,8 @@ import { uid, useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, formatDate, formatSek, friendsWith, profileById, visibleRecords } from '@/lib/selectors';
 import { matchReleases, pressingLabel } from '@/lib/match';
 import { MY_RATING_LABEL, type Condition, type EditableField, type MyRating, type RecordView, type Release } from '@/lib/types';
-import { Avatar, CloseButton, Confirm, Cover, Info } from './ui';
+import { Avatar, CloseButton, Confirm, Cover, Fold, Info } from './ui';
+import { AlbumStoryCard } from './AlbumStory';
 import { useStack } from './stack';
 import { SpotifyPlayer } from './SpotifyPlayer';
 import { ValueCard } from './ValueCard';
@@ -193,10 +194,9 @@ export function RecordDetail({ recordId, play = false }: { recordId: string; pla
         </div>
       )}
 
-      <section className="card">
-        <h2>
-          Om skivan <Info text="De här uppgifterna och skicket räcker för att hitta exakt rätt utgåva och värdera den." />
-        </h2>
+      <SpotifyPlayer release={r} autoOpen={play} />
+
+      <Fold title="Om skivan" info={<Info text="De här uppgifterna och skicket räcker för att hitta exakt rätt utgåva och värdera den." />}>
         {FIELDS.map((f) => (
           <FieldRow
             key={f.key}
@@ -209,9 +209,9 @@ export function RecordDetail({ recordId, play = false }: { recordId: string; pla
           />
         ))}
         {<ConditionRows key={rec.condition + rec.conditionNote} view={view} editable={isMine} />}
-      </section>
+      </Fold>
 
-      <SpotifyPlayer release={r} autoOpen={play} />
+      <AlbumStoryCard artist={r.artist} title={r.title} />
 
       <ValueCard view={view} />
 

@@ -28,6 +28,14 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    title: 'Skivans sida',
+    paragraphs: [
+      'Tryck på ett omslag för att öppna skivan. Överst finns omslaget, Mitt betyg och Lyssna på Spotify. Stäng följer med när du scrollar.',
+      'Om skivan, Om albumet och Värde & pris är hopfällda från början. Tryck på rubriken eller på plus för att fälla ut dem, och på minus för att fälla ihop.',
+      'Om albumet visar text från Wikipedia: inledningen och, när de finns, avsnitten om hur albumet spelades in och hur det togs emot. Svensk text visas när den finns, annars engelsk. Källan står längst ner med en länk. Finns ingen artikel står det det.',
+    ],
+  },
+  {
     title: 'Sök efter skivor',
     paragraphs: [
       'Skriv en artist, ett album eller båda. Appen klarar felstavningar, till exempel Kizz blir KISS.',
