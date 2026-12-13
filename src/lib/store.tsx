@@ -12,6 +12,7 @@ export const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === '1';
 export type Action =
   | { type: 'reset' }
   | { type: 'restore'; data: AppData }
+  | { type: 'setCover'; id: string; coverUrl: string }
   | { type: 'updateRecord'; id: string; fields: Partial<Record<EditableField, string | number | null>>; condition?: Condition; conditionNote?: string }
   | { type: 'deleteRecord'; id: string }
   | { type: 'moveRecord'; id: string; status: 'owned' | 'wanted' }
@@ -72,6 +73,11 @@ export function reducer(s: AppData, a: Action): AppData {
       return PREVIEW ? createTestData() : emptyData();
     case 'restore':
       return a.data;
+    case 'setCover': {
+      const rec = s.records.find((r) => r.id === a.id);
+      if (!rec) return s;
+      return { ...s, releases: s.releases.map((r) => (r.id === rec.releaseId ? { ...r, coverUrl: a.coverUrl } : r)) };
+    }
     case 'updateRecord':
       return {
         ...s,

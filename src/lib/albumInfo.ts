@@ -70,16 +70,21 @@ const itunesFetch = (url: string) =>
 const deezerPace = pacer(400);
 async function deezerCover(artist: string, title: string): Promise<string | null> {
   const t = cleanTitle(title);
-  const d = (await deezerPace(async () =>
-    new Response(JSON.stringify(await jsonp(`https://api.deezer.com/search/album?q=${encodeURIComponent(`artist:"${artist}" album:"${t}"`)}&limit=10&output=jsonp`))),
-  ).then((r) => r.json())) as { data?: { title: string; artist?: { name?: string }; cover_xl?: string; cover_big?: string }[] };
   const na = normalize(artist);
   const nt = normalize(t);
-  const hit = (d.data ?? []).find((x) => {
-    const a = normalize(x.artist?.name);
-    const tt = normalize(cleanTitle(x.title));
-    return (a === na || a.includes(na) || na.includes(a)) && (tt === nt || tt.startsWith(nt));
-  });
+  type Dz = { data?: { title: string; artist?: { name?: string }; cover_xl?: string; cover_big?: string }[] };
+  const ask = async (q: string, limit: number) =>
+    (await deezerPace(async () =>
+      new Response(JSON.stringify(await jsonp(`https://api.deezer.com/search/album?q=${encodeURIComponent(q.replace(/['’`´]/g, ''))}&limit=${limit}&output=jsonp`))),
+    ).then((r) => r.json())) as Dz;
+  const pick = (d: Dz) =>
+    (d.data ?? []).find((x) => {
+      const a = normalize(x.artist?.name);
+      const tt = normalize(cleanTitle(x.title));
+      return (a === na || a.includes(na) || na.includes(a)) && (tt === nt || tt.startsWith(nt) || (tt.length >= 6 && nt.startsWith(tt)));
+    });
+  // Vanlig sökning (Deezers avancerade sökning med citattecken missar ofta), sedan artistens alla album.
+  const hit = pick(await ask(`${artist} ${t}`, 10)) ?? pick(await ask(artist, 100));
   return hit?.cover_big ?? hit?.cover_xl ?? null;
 }
 
@@ -203,6 +208,20 @@ export function rememberSpotify(artist: string, title: string, id: string) {
 }
 
 const coverJobs = new Map<string, Promise<Entry>>();
+
+/** Leta efter omslaget igen nu, utan att lita på tidigare svar. */
+export async function refreshCover(artist: string, title: string): Promise<string | null> {
+  loadCache();
+  const k = keyFor(artist, title);
+  coverJobs.delete(k);
+  const e = await findCover(artist, title);
+  const cur = mem.get(k);
+  if (e.coverUrl) {
+    mem.set(k, { ...(cur ?? {}), ...e, spotifyAlbumId: cur?.spotifyAlbumId ?? null });
+    saveCache();
+  }
+  return e.coverUrl ?? null;
+}
 const spotifyJobs = new Map<string, Promise<Entry>>();
 
 export function getAlbumInfo(artist: string, title: string, wantSpotify = false): Promise<AlbumInfo> {
