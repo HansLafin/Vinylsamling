@@ -367,12 +367,14 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .shared { max-width: 900px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px 40px; }
 .shared-head { margin-bottom: 12px; }
 .shared-brand { color: var(--green); font-weight: 800; font-size: 20px; text-decoration: none; }
-.shared h1 { margin: 6px 0 2px; font-size: 30px; }
-.shared-grid { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 16px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shared h1 { margin: 6px 0 2px; font-size: 24px; }
+.shared-grid { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 16px 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 600px) { .shared-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .shared-grid li { display: grid; gap: 4px; }
+.shared-grid a { display: block; }
 .shared-grid .cover { width: 100%; aspect-ratio: 1; border-radius: 12px; object-fit: cover; }
-.shared-grid b { font-size: 15px; line-height: 1.2; }
+.shared-grid b { font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
+.shared-grid .small { font-size: 12px; }
 .shared-foot { margin-top: 24px; display: grid; gap: 10px; justify-items: start; }
 
 /* Fota skiva: steg */
