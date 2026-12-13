@@ -21,10 +21,10 @@ export const GUIDES: Guide[] = [
     paragraphs: [
       'Öppna en skiva i samlingen eller på önskelistan. Under Mitt betyg trycker du Mycket bra, Bra eller Dålig. Det är ditt eget betyg av musiken.',
       'Under Tips i Samlingen får du förslag på skivor du kan gilla, utifrån ditt betyg. Det är fler album av artister du gillar, där kritikernas bästa kommer först, och album av liknande artister.',
-      'Tryck på ett tips. Då kan du lägga det på önskelistan, lyssna i Spotify eller leta efter skivan att köpa.',
+      'Tryck på ett tips. Då kan du lägga det på önskelistan, lyssna i Spotify eller leta efter skivan att köpa. När du lagt det på önskelistan kan du sätta ditt betyg direkt, eller hoppa över.',
       'Vill du inte ha ett tips trycker du Inte intresserad. Har du redan skivan men inte lagt in den, trycker du Har den redan. I båda fallen försvinner tipset för alltid och ett nytt kommer i stället. Skivan läggs inte in i samlingen, den fotar du själv.',
       'Skivor du redan har och artister du gett Dålig visas aldrig som tips.',
-      'Du kan sortera både Äger och Önskelista efter ditt betyg. Tryck på rutan under sökrutan, där det står Sortera, och välj Sortera: Mitt betyg. På önskelistan står då betyget på varje omslag. Delar du listan via SMS kommer skivorna i samma ordning.',
+      'Du kan sortera både Äger och Önskelista efter ditt betyg. Tryck på rutan under sökrutan, där det står Sortera, och välj Sortera: Mitt betyg. På önskelistan står betyget alltid på omslagen. I Äger ser du betyget när du öppnar skivan. Delar du listan via SMS kommer skivorna i samma ordning.',
     ],
   },
   {

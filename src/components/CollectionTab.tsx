@@ -165,7 +165,7 @@ export function CollectionTab() {
           </span>
       </div>
 
-      <Gallery items={items} badge={sort === 'mine' && seg === 'wanted' ? (v) => (v.record.myRating ? MY_RATING_LABEL[v.record.myRating] : null) : undefined} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
+      <Gallery items={items} badge={seg === 'wanted' ? (v) => (v.record.myRating ? MY_RATING_LABEL[v.record.myRating] : null) : undefined} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
         </>
       )}
 
