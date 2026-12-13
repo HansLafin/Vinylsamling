@@ -8,6 +8,7 @@ import type { Profile, RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
 import { TipsCard } from './Tips';
+import { Scene } from './Scene';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
 import { exampleStart } from '@/data/testdata';
@@ -82,6 +83,7 @@ export function CollectionTab() {
 
   return (
     <div className="page">
+      <Scene kind={view === 'tips' ? 'headphones' : view === 'wanted' ? 'stack' : 'shelf'} />
       <ProfileRow />
       {data.records.length === 0 && <Welcome />}
       <Segmented

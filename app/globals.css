@@ -459,3 +459,8 @@ a.srow-main { color: inherit; text-decoration: none; }
 
 .play-round.busy { opacity: .6; animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(.92); } }
+
+/* Svaga bakgrundsbilder längst ner i varje vy (bakom innehållet, tar ingen plats) */
+.scene { position: fixed; z-index: -1; right: -12px; bottom: calc(6px + env(safe-area-inset-bottom)); width: min(78vw, 360px); opacity: .32; pointer-events: none; }
+.scene svg { display: block; width: 100%; height: auto; }
+@media (min-width: 900px) { .scene { width: 420px; right: 24px; } }

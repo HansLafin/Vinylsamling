@@ -7,6 +7,7 @@ import { matchReleases, pressingLabel } from '@/lib/match';
 import { MY_RATING_LABEL, type Condition, type EditableField, type MyRating, type RecordView, type Release } from '@/lib/types';
 import { Avatar, CloseButton, Confirm, Cover, Info } from './ui';
 import { useStack } from './stack';
+import { Scene } from './Scene';
 import { SpotifyPlayer } from './SpotifyPlayer';
 import { ValueCard } from './ValueCard';
 
@@ -150,6 +151,7 @@ export function RecordDetail({ recordId, play = false }: { recordId: string; pla
 
   return (
     <div className="page detail">
+      <Scene kind="tonearm" />
       <div className="detail-top">
         <CloseButton onClick={pop} />
       </div>

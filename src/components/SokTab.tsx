@@ -9,6 +9,7 @@ import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAl
 import { albumPrice, artistCandidates, type AlbumPrice, discogsBest, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
 import { DiscogsError } from '@/lib/discogs';
 import { SpotifyButton } from './SpotifyButton';
+import { Scene } from './Scene';
 import type { Profile } from '@/lib/types';
 import { Avatar, CloseButton, Cover, Info } from './ui';
 import { useAppUi } from './appui';
@@ -426,6 +427,7 @@ export function SokTab() {
 
   return (
     <div className="page">
+      <Scene kind="crate" />
       <h1 className="tab-title">Sök</h1>
       <section className="card search-card">
         <h2>
