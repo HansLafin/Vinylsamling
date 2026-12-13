@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { PREVIEW, useStore } from '@/lib/store';
-import { autoBackup, CloudError, fetchBackup, loadSession, mergeRestored, signIn, signOut, uploadBackup, type CloudSession } from '@/lib/cloud';
+import { autoBackup, CloudError, fetchBackup, loadSession, mergeRestored, requestReset, signIn, signOut, uploadBackup, type CloudSession } from '@/lib/cloud';
 import { Confirm, Info } from './ui';
 
 function useSession(): CloudSession | null {
@@ -88,6 +88,21 @@ export function CloudCard() {
     }
   };
 
+  const forgot = async () => {
+    if (busy) return;
+    setMsg(null);
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setMsg('Skriv din e-post i rutan ovan först. Tryck sedan Glömt lösenordet? igen.');
+    setBusy('reset');
+    try {
+      await requestReset(email);
+      setMsg(`Ett mejl är på väg till ${email.trim()}. Öppna det och tryck på länken. Då öppnas appen och du väljer ett nytt lösenord. Syns inget mejl inom några minuter, titta i skräpposten.`);
+    } catch (e) {
+      err(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const backupNow = async () => {
     if (busy) return;
     setMsg(null);
@@ -146,6 +161,9 @@ export function CloudCard() {
           </label>
           <button type="button" className="btn btn-green wide" onClick={login}>
             {busy === 'login' ? 'Loggar in …' : 'Logga in'}
+          </button>
+          <button type="button" className="textlink forgot" onClick={forgot}>
+            {busy === 'reset' ? 'Skickar mejl …' : 'Glömt lösenordet?'}
           </button>
         </>
       ) : (

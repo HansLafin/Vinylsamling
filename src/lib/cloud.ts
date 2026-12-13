@@ -205,3 +205,77 @@ export async function autoBackup(data: AppData, f: Fetch = fetch, now = Date.now
   await uploadBackup(data, f);
   return 'done';
 }
+
+/** Adressen som länken i mejlet ska öppna. */
+export const APP_URL = 'https://hanslafin.github.io/Vinylsamling/';
+
+/** Glömt lösenordet: skickar ett mejl med en länk där du väljer ett nytt lösenord. */
+export async function requestReset(email: string, f: Fetch = fetch): Promise<void> {
+  let r: Response;
+  try {
+    r = await f(`${CLOUD_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(APP_URL)}`, {
+      method: 'POST',
+      headers: { apikey: PUBLIC_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim() }),
+    });
+  } catch {
+    throw new CloudError(NET);
+  }
+  if (r.status === 429) throw new CloudError('Det har skickats för många mejl. Vänta en timme och försök igen.');
+  if (!r.ok) throw new CloudError(NET);
+}
+
+export interface RecoveryLink {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
+/** Läser länken från mejlet (det som står efter # i adressen). */
+export function readRecoveryHash(hash: string): RecoveryLink | { error: string } | null {
+  const p = new URLSearchParams(hash.replace(/^#/, ''));
+  if (p.get('error') || p.get('error_code')) {
+    const code = p.get('error_code') ?? '';
+    return {
+      error:
+        code === 'otp_expired'
+          ? 'Länken i mejlet är för gammal eller redan använd. Tryck Glömt lösenordet? igen, så får du en ny.'
+          : 'Länken i mejlet fungerade inte. Tryck Glömt lösenordet? igen, så får du en ny.',
+    };
+  }
+  if (p.get('type') !== 'recovery' || !p.get('access_token')) return null;
+  return { accessToken: p.get('access_token')!, refreshToken: p.get('refresh_token') ?? '', expiresIn: Number(p.get('expires_in')) || 3600 };
+}
+
+/** Sparar det nya lösenordet och loggar in i den här webbläsaren. */
+export async function setNewPassword(link: RecoveryLink, password: string, f: Fetch = fetch): Promise<CloudSession> {
+  let r: Response;
+  try {
+    r = await f(`${CLOUD_URL}/auth/v1/user`, {
+      method: 'PUT',
+      headers: { apikey: PUBLIC_KEY, Authorization: `Bearer ${link.accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+  } catch {
+    throw new CloudError(NET);
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const code = String(j.error_code || j.code || '');
+    if (code === 'weak_password' || r.status === 422) {
+      if (code === 'same_password') throw new CloudError('Det är samma lösenord som förut. Välj ett nytt.');
+      throw new CloudError('Lösenordet är för kort eller för enkelt. Välj minst 8 tecken.');
+    }
+    if (r.status === 401 || r.status === 403) throw new CloudError('Länken i mejlet är för gammal. Tryck Glömt lösenordet? igen, så får du en ny.');
+    throw new CloudError(NET);
+  }
+  const s: CloudSession = {
+    email: j.email ?? '',
+    userId: j.id,
+    accessToken: link.accessToken,
+    refreshToken: link.refreshToken,
+    expiresAt: Date.now() + link.expiresIn * 1000,
+  };
+  if (s.userId && s.refreshToken) saveSession({ ...(loadSession() ?? {}), ...s });
+  return s;
+}

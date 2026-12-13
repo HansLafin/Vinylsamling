@@ -89,3 +89,29 @@ describe('automatisk säkerhetskopia', () => {
     expect(restored.settings?.discogsToken).toBe('min');
   });
 });
+
+import { readRecoveryHash, requestReset } from '../src/lib/cloud';
+
+describe('glömt lösenordet', () => {
+  it('läser länken från mejlet', () => {
+    const r = readRecoveryHash('#access_token=a1&expires_at=1&expires_in=3600&refresh_token=r1&token_type=bearer&type=recovery');
+    expect(r).toEqual({ accessToken: 'a1', refreshToken: 'r1', expiresIn: 3600 });
+  });
+  it('gammal länk ger ett tydligt fel', () => {
+    const r = readRecoveryHash('#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid');
+    expect(r && 'error' in r && r.error).toContain('för gammal');
+  });
+  it('vanlig adress utan länk påverkas inte', () => {
+    expect(readRecoveryHash('')).toBeNull();
+    expect(readRecoveryHash('#abc')).toBeNull();
+  });
+  it('skickar mejlet med appens adress', async () => {
+    let url = '';
+    await requestReset(' a@b.se ', (async (u: string, i: RequestInit) => {
+      url = u;
+      expect(JSON.parse(String(i.body)).email).toBe('a@b.se');
+      return new Response('{}');
+    }) as unknown as typeof fetch);
+    expect(decodeURIComponent(url)).toContain('redirect_to=https://hanslafin.github.io/Vinylsamling/');
+  });
+});
