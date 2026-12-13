@@ -55,6 +55,9 @@ export function SpotifyButton({ artist, title, className, children, busyLabel = 
       onClick={async (e) => {
         // Känt album: vanlig länk, öppnas direkt i trycket.
         if (ready) {
+          // Skivan snurrar en kort stund som bekräftelse, medan Spotify öppnas.
+          setBusy(true);
+          setTimeout(() => setBusy(false), 900);
           const w = window as unknown as { __mvwOpen?: (u: string) => void };
           if (w.__mvwOpen) {
             e.preventDefault();
