@@ -1,9 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Release } from '@/lib/types';
-import { keyFor, rememberSpotify, spotifyTrace, useAlbumInfo } from '@/lib/albumInfo';
+import { mbSpotifyNow, quickSpotify, useAlbumInfo } from '@/lib/albumInfo';
 import { PREVIEW, useOptionalStore } from '@/lib/store';
-import { spotifyIdFromUrl } from '@/lib/albumLookup';
 import { Info, scrollInView } from './ui';
 
 // Spotifys officiella iFrame Embed API. Spelaren förladdas när skivan öppnas och
@@ -42,23 +41,35 @@ function loadApi(): Promise<IFrameAPI> {
   return apiPromise;
 }
 
-/** temp: skivan finns inte i samlingen (t.ex. ett sökresultat). Då sparas en inklistrad länk bara i telefonens minne för omslag och Spotify. */
+/** temp: skivan finns inte i samlingen (t.ex. ett sökresultat). Då sparas Spotify-albumet bara i telefonens minne. */
 export function SpotifyPlayer({ release, temp = false, autoOpen = false }: { release: Pick<Release, 'id' | 'artist' | 'title'> & Partial<Release>; temp?: boolean; autoOpen?: boolean }) {
-  const [pastedId, setPastedId] = useState<string | null>(null);
-  const found = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl, spotifyAlbumId: release.spotifyAlbumId || pastedId }, true);
-  const { spotifyAlbumId, done } = found;
+  const [extraId, setExtraId] = useState<string | null>(null);
+  const [extraTried, setExtraTried] = useState(false);
+  const [extraBusy, setExtraBusy] = useState(false);
+  const found = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl, spotifyAlbumId: release.spotifyAlbumId || extraId }, true);
+  const spotifyAlbumId = found.spotifyAlbumId || extraId;
+  const done = !!spotifyAlbumId || (found.done && extraTried && !extraBusy);
   const store = useOptionalStore();
-  const [paste, setPaste] = useState('');
-  const [pasteMsg, setPasteMsg] = useState<string | null>(null);
-  const savePaste = () => {
-    const id = spotifyIdFromUrl(paste);
-    if (!id) return setPasteMsg('Det där ser inte ut som en länk till ett album på Spotify.');
-    setPastedId(id);
-    rememberSpotify(release.artist, release.title, id);
-    if (!temp && store) store.dispatch({ type: 'setReleaseInfo', releaseId: release.id, patch: { spotifyAlbumId: id } });
-    setPaste('');
-    setPasteMsg(null);
-  };
+  // Samtidigt med den vanliga uppslagningen prövas samma snabba vägar som ▶ i Sök använder.
+  useEffect(() => {
+    if (PREVIEW || found.spotifyAlbumId || extraTried) return;
+    let alive = true;
+    setExtraTried(true);
+    setExtraBusy(true);
+    const both = [quickSpotify(release.artist, release.title).catch(() => null), mbSpotifyNow(release.artist, release.title).catch(() => null)];
+    Promise.any(both.map((p) => p.then((v) => (v ? v : Promise.reject()))))
+      .then((id) => {
+        if (!alive) return;
+        setExtraId(id);
+        if (!temp && store) store.dispatch({ type: 'setReleaseInfo', releaseId: release.id, patch: { spotifyAlbumId: id } });
+      })
+      .catch(() => {})
+      .finally(() => alive && setExtraBusy(false));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [found.spotifyAlbumId]);
   const host = useRef<HTMLDivElement>(null);
   const ctrl = useRef<Controller | null>(null);
   const wantPlay = useRef(false);
@@ -190,36 +201,13 @@ export function SpotifyPlayer({ release, temp = false, autoOpen = false }: { rel
             </button>
           ) : null}
           <a className="btn btn-dark" href={appUrl}>
-            {canPlay ? 'Öppna Spotify-appen ↗' : 'Sök i Spotify-appen ↗'}
+            {spotifyAlbumId ? 'Öppna Spotify-appen ↗' : 'Sök i Spotify-appen ↗'}
           </a>
         </div>
       )}
       {PREVIEW && <p className="muted small">Spelaren fungerar i den riktiga appen, inte i förhandsvisningen.</p>}
       {!PREVIEW && !done && <p className="status-box">Letar efter albumet på Spotify …</p>}
-      {notFound && (
-        <div className="paste-box">
-          <p className="muted small">
-            Appen hittade inte albumet själv. Klistra in länken från Spotify, så spelas det här.{' '}
-            <Info
-              label="Så kopierar du länken"
-              text={`Tryck på Sök albumet i Spotify. Leta upp albumet, tryck på de tre prickarna, Dela och Kopiera länk. Kom tillbaka hit, tryck i rutan och välj Klistra in. Appen kommer ihåg albumet sedan.${spotifyTrace.get(keyFor(release.artist, release.title)) ? ` (Sökt i: ${spotifyTrace.get(keyFor(release.artist, release.title))})` : ''}`}
-            />
-          </p>
-          <form
-            className="inline-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              savePaste();
-            }}
-          >
-            <input value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Klistra in Spotify-länk" aria-label="Spotify-länk till albumet" inputMode="url" />
-            <button type="submit" className="btn btn-green" disabled={!paste.trim()}>
-              Spara
-            </button>
-          </form>
-          {pasteMsg && <p className="status-box">{pasteMsg}</p>}
-        </div>
-      )}
+      {notFound && <p className="muted small">Appen hittade inte albumet på Spotify. Sök i Spotify-appen öppnar en sökning där du väljer albumet.</p>}
       {failed && <p className="muted small">Spelaren kunde inte laddas. Hela albumet i Spotify fungerar ändå.</p>}
     </section>
   );

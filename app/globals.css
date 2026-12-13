@@ -192,6 +192,9 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 
 /* ---------- Detaljvy ---------- */
 .detail-top { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+/* Stäng följer med när du scrollar: svävar högst upp till höger */
+.layer.overlay .detail-top { position: sticky; top: 6px; z-index: 5; pointer-events: none; }
+.layer.overlay .detail-top > * { pointer-events: auto; box-shadow: 0 4px 14px #000a; }
 .edit-title { font-size: 20px; margin-right: auto; }
 .detail-head { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: end; }
 .detail-head h1 { font-size: 24px; }
