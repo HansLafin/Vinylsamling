@@ -8,7 +8,7 @@ import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
 import { albumPrice, type AlbumPrice, discogsBest, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
 import { DiscogsError } from '@/lib/discogs';
-import { SpotifyPlayer } from './SpotifyPlayer';
+import { knownSpotify } from '@/lib/albumInfo';
 import type { Profile } from '@/lib/types';
 import { Avatar, CloseButton, Cover, Info } from './ui';
 import { useAppUi } from './appui';
@@ -19,6 +19,12 @@ import { genitive } from '@/lib/text';
 
 type Result = { artists: SearchArtist[]; albums: SearchAlbum[]; source: 'MusicBrainz' | 'Deezer'; note?: string; suggest?: string[] };
 type Vinyl = { state: 'loading' | 'done' | 'error' | 'notoken'; list: VinylRelease[]; msg?: string };
+// I Sök öppnas skivan direkt i Spotify-appen: albumet om appen vet vilket det är, annars en sökning på artist och album.
+const spotifyLink = (artist: string, title: string) => {
+  const id = knownSpotify(artist, title);
+  return id ? `spotify:album:${id}` : `spotify:search:${encodeURIComponent(`${artist} ${title}`)}`;
+};
+
 type Best = { artist: string; albums: BestAlbum[]; note?: string };
 
 const key = (artist: string, title: string) => normalize(artist) + '|' + normalize(title);
@@ -116,7 +122,6 @@ export function SokTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
   const [vinyl, setVinyl] = useState<Vinyl | null>(null);
   const [lastQ, setLastQ] = useState('');
   const [suggest, setSuggest] = useState<string[] | null>(null);
@@ -183,7 +188,6 @@ export function SokTab() {
     setRes(null);
     setSuggest(null);
     setOpen(null);
-    setPlaying(null);
     setLastQ(t);
     run(
       async (): Promise<Result> => {
@@ -244,7 +248,6 @@ export function SokTab() {
     setBest(null);
     setVinyl(null);
     setSuggest(null);
-    setPlaying(null);
     // Först kritikernas bild (Wikidata). Vet den inte nog: Discogs-betyg med nyckel, annars MusicBrainz.
     const n0 = ++seq.current;
     setLoading(true);
@@ -389,28 +392,16 @@ export function SokTab() {
             {have && <span className="sbadge">{have === 'owned' ? 'Du äger den' : 'På din önskelista'}</span>}
           </span>
         </button>
-        <button
-          type="button"
-          className="play-round"
-          aria-label={`Lyssna på ${al.title}`}
-          onClick={() => {
-            setOpen(al.mbid);
-            setPlaying(al.mbid);
-          }}
-        >
+        <a className="play-round" href={spotifyLink(al.artist, al.title)} aria-label={`Öppna ${al.title} i Spotify`}>
           ▶
-        </button>
+        </a>
         </div>
         {isOpen && (
           <div className="sdetail">
             {friends.length > 0 && <p className="muted small">Ägs av {friends.map((p) => p.name).join(', ')}</p>}
-            {playing === al.mbid ? (
-              <SpotifyPlayer release={{ id: 'sok-' + al.mbid, artist: al.artist, title: al.title }} temp autoOpen />
-            ) : (
-              <button type="button" className="btn btn-green btn-sm" onClick={() => setPlaying(al.mbid)}>
-                ▶ Lyssna här i appen
-              </button>
-            )}
+            <a className="btn btn-green btn-sm" href={spotifyLink(al.artist, al.title)}>
+              ▶ Öppna i Spotify
+            </a>
             {!have && (
               <div className="row-btns">
                 <button type="button" className="btn btn-green btn-sm" onClick={() => add(al, 'owned')}>
