@@ -6,14 +6,15 @@ export interface Guide {
 
 export const GUIDES: Guide[] = [
   {
-    title: 'Så identifierar du en pressning',
+    title: 'Det här behövs för att värdera en skiva',
     paragraphs: [
-      'Samma album finns ofta i många pressningar: olika länder, år och skivbolag. Det är pressningen som avgör värdet och ofta också ljudet.',
-      '1. Katalognumret. Står på etiketten, ryggen eller baksidan, till exempel CBS 25100. Det är ofta det snabbaste sättet att hitta rätt utgåva.',
-      '2. Land. Leta efter "Made in …" på etiketten. "Printed in …" på omslaget gäller bara trycket av omslaget.',
-      '3. År. Står ofta som ℗ eller © på etiketten. Det året kan vara albumets första utgivning, inte just din pressning.',
-      '4. Etiketten. Färger, logga och text längs kanten skiljer pressningar åt och kan datera dem.',
-      '5. Matrisnumret i deadwax. Den säkraste identifieraren när två pressningar ser exakt likadana ut.',
+      'Samma album finns ofta i många utgåvor: olika länder, år och skivbolag. Det är utgåvan och skicket som avgör värdet. De här uppgifterna räcker för att hitta exakt rätt utgåva:',
+      '1. Artist och albumtitel. Grunden för att hitta rätt skiva.',
+      '2. Katalognummer. Står oftast på omslagets rygg, baksidan och skivans mittetikett, till exempel SHVL 804 eller PCS 7067. Skiljer olika länders och årtals utgåvor åt.',
+      '3. Matrisnummer (runout). Inristat eller stämplat i den blanka ytan mellan sista spåret och mittetiketten. Avslöjar om det är en åtråvärd förstautgåva eller en senare återpressning.',
+      '4. Skivbolag och utgivningsland. Står på etiketten och baksidan, till exempel "Made in Sweden" eller "Printed in UK". "Printed in …" på omslaget gäller bara trycket av omslaget.',
+      '5. Utgivningsår och streckkod, när de finns. Gör sökningen snabbare.',
+      '6. Ditt bedömda skick.',
     ],
   },
   {
@@ -47,12 +48,9 @@ export const GUIDES: Guide[] = [
   {
     title: 'Fotografera en skiva',
     paragraphs: [
-      'Börja med ett foto. Appen säger vad som saknas och föreslår nästa foto, men tvingar inte fram fler än som behövs.',
-      'Etiketten (sida A) ger mest: artist, titel, katalognummer, skivbolag, land och år.',
-      'Baksidan, särskilt nederkanten, ger ofta katalognummer, år och "Printed in …".',
-      'Streckkoden hittar albumet snabbt, men samma kod kan finnas på pressningar från flera länder.',
-      'Deadwax behövs bara när pressningar ser likadana ut. Använd vinklat ljus, se guiden om deadwax.',
-      'Undvik reflexer: vinkla skivan lätt bort från lampan och fotografera i dagsljus om det går.',
+      'Fota streckkoden på baksidan, så letar appen upp skivan och fyller i uppgifterna. Kontrollera sedan katalognummer, skivbolag och land mot din skiva.',
+      'Saknar skivan streckkod, skriv in uppgifterna manuellt. Under Fota skiva står var på skivan du hittar varje uppgift.',
+      'Matrisnumret läser du lättast direkt på skivan i snett ljus, se guiden om deadwax.',
     ],
   },
   {

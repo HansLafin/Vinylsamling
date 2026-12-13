@@ -9,17 +9,17 @@ import { useStack } from './stack';
 import { SpotifyPlayer } from './SpotifyPlayer';
 import { ValueCard } from './ValueCard';
 
+// Bara det som behövs för att hitta rätt utgåva och värdera den (plus skicket nedan).
 export const FIELDS: { key: EditableField; label: string; help: string; numeric?: boolean }[] = [
-  { key: 'artist', label: 'Artist', help: 'Artisten eller gruppen.' },
-  { key: 'title', label: 'Titel', help: 'Albumets titel.' },
-  { key: 'catalogNo', label: 'Katalognummer', help: 'Skivbolagets kod för utgåvan. Står på etikett, rygg eller baksida.' },
-  { key: 'matrixA', label: 'Matris A', help: 'Matrisnumret ingraverat i deadwax på sida A. Den säkraste identifieraren.' },
-  { key: 'matrixB', label: 'Matris B', help: 'Matrisnumret ingraverat i deadwax på sida B.' },
-  { key: 'country', label: 'Pressningsland', help: 'Landet där pressningen gjordes. "Made in EEC" betyder Europa, inte ett visst land.' },
-  { key: 'year', label: 'Pressningsår', help: 'Året för just den här pressningen, inte albumets första utgåva.', numeric: true },
-  { key: 'label', label: 'Skivbolag', help: 'Till exempel Parlophone, CBS, EMI eller Sonet.' },
-  { key: 'labelDesign', label: 'Etikettdesign', help: 'Färger, logga och randtext. Hjälper att datera utgåvan.' },
-  { key: 'barcode', label: 'Streckkod', help: 'EAN-koden på baksidan. Samma kod kan finnas på pressningar från flera länder.' },
+  { key: 'artist', label: 'Artist', help: 'Artisten eller gruppen. Grunden för att hitta rätt skiva.' },
+  { key: 'title', label: 'Albumtitel', help: 'Albumets titel. Grunden för att hitta rätt skiva.' },
+  { key: 'catalogNo', label: 'Katalognummer', help: 'Står oftast på omslagets rygg, baksidan och skivans mittetikett, till exempel SHVL 804 eller PCS 7067. Skiljer olika länders och årtals utgåvor åt.' },
+  { key: 'matrixA', label: 'Matrisnummer sida A', help: 'Runout: tecken och siffror som är inristade eller stämplade i den blanka ytan mellan sista spåret och mittetiketten. Avslöjar om det är en förstautgåva eller en senare återpressning.' },
+  { key: 'matrixB', label: 'Matrisnummer sida B', help: 'Samma sak på sida B.' },
+  { key: 'label', label: 'Skivbolag', help: 'Står på etiketten och baksidan av omslaget, till exempel Parlophone, CBS, EMI eller Sonet.' },
+  { key: 'country', label: 'Utgivningsland', help: 'Står på etiketten och baksidan, till exempel "Made in Sweden" eller "Printed in UK". "Made in EEC" betyder Europa.' },
+  { key: 'year', label: 'Utgivningsår', help: 'Året för just den här utgåvan, inte albumets första utgåva. Gör sökningen snabbare.', numeric: true },
+  { key: 'barcode', label: 'Streckkod', help: 'EAN-koden på baksidan, när den finns. Gör sökningen snabbare. Äldre skivor saknar ofta streckkod.' },
 ];
 
 /** En rad: etikett + värde eller "Saknas". Egen skiva kan redigeras direkt på raden. */
@@ -124,8 +124,6 @@ function ConditionRows({ view, editable }: { view: RecordView; editable: boolean
 export function RecordDetail({ recordId }: { recordId: string }) {
   const { data, me, dispatch } = useStore();
   const { push, pop, popWhile } = useStack();
-  const [story, setStory] = useState(false);
-  const [photos, setPhotos] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [added, setAdded] = useState(false);
 
@@ -166,7 +164,9 @@ export function RecordDetail({ recordId }: { recordId: string }) {
       )}
 
       <section className="card">
-        <h2>Om skivan</h2>
+        <h2>
+          Om skivan <Info text="De här uppgifterna och skicket räcker för att hitta exakt rätt utgåva och värdera den." />
+        </h2>
         {FIELDS.map((f) => (
           <FieldRow
             key={f.key}
@@ -187,28 +187,10 @@ export function RecordDetail({ recordId }: { recordId: string }) {
 
       <section className="card">
         <h2>Övrigt</h2>
-        {!story ? (
-          <button type="button" className="btn btn-dark wide" onClick={() => setStory(true)}>
-            Skivans historia
-          </button>
-        ) : (
-          <div className="story">
-            <CloseButton onClick={() => setStory(false)} />
-            <p>{r.history || 'Ingen historia hämtad ännu. Hämtas på begäran när internetkällorna kopplas in.'}</p>
-            <CloseButton onClick={() => setStory(false)} />
-          </div>
-        )}
         {isMine && (
           <>
-            <button type="button" className="btn btn-dark wide" onClick={() => setPhotos(!photos)}>
-              {photos ? 'Dölj fotostegen' : 'Visa fotostegen'}
-            </button>
-            {photos && <p className="muted">Inga foton sparade för den här skivan.</p>}
             <button type="button" className="btn btn-green wide" onClick={() => push({ kind: 'edit', recordId: rec.id })}>
               Ändra uppgifter
-            </button>
-            <button type="button" className="btn btn-dark wide" disabled>
-              Fota på nytt
             </button>
             <button type="button" className="btn btn-danger-ghost wide" onClick={() => setConfirmDel(true)}>
               Ta bort skiva

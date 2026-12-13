@@ -9,7 +9,7 @@ export const SORT_LABEL: Record<SortKey, string> = {
   year: 'År',
   value: 'Värde',
   condition: 'Skick',
-  country: 'Pressningsland',
+  country: 'Utgivningsland',
   added: 'Senast tillagd',
 };
 

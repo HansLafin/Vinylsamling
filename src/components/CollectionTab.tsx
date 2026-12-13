@@ -9,6 +9,7 @@ import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
+import { hansStart } from '@/data/testdata';
 
 export function ProfileRow() {
   const { me } = useStore();
@@ -179,7 +180,7 @@ function FilterSheet({ list, filters, onPick, onClose }: { list: RecordView[]; f
         </div>
         <h3>Artist</h3>
         <div className="chips">{artists.map((a) => <Opt key={a} k="artist" v={a} label={a} />)}</div>
-        <h3>Pressningsland</h3>
+        <h3>Utgivningsland</h3>
         <div className="chips">{countries.map((c) => <Opt key={c} k="country" v={c} label={c} />)}</div>
         <h3>År</h3>
         <div className="chips">{decades.map((d) => <Opt key={d} k="decade" v={d} label={`${d}-tal`} />)}</div>
@@ -260,10 +261,10 @@ function Welcome() {
       </div>
       <button
         type="button"
-        className="textlink"
-        onClick={() => import('@/data/testdata').then(({ hansStart }) => dispatch({ type: 'restore', data: hansStart() }))}
+        className="btn btn-green btn-block"
+        onClick={() => dispatch({ type: 'restore', data: hansStart() })}
       >
-        Hans: hämta dina 9 skivor från förra versionen
+        Hans: hämta mina 9 skivor
       </button>
     </section>
   );

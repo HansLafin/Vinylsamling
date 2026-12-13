@@ -340,3 +340,6 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .textlink { background: none; border: 0; text-decoration: underline; padding: 8px; color: var(--muted); font: inherit; cursor: pointer; }
 .danger-box { border: 1px solid #ff5d5d66; border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; background: #2a1010; }
 .danger-box p { margin: 0; }
+.btn-block { display: block; width: 100%; margin-top: 12px; }
+.where { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+.where b { color: var(--ink); font-weight: 600; }

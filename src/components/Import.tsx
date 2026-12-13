@@ -70,7 +70,7 @@ export function ImportPanel() {
           <section className="card">
             <h2>
               Välj fil eller klistra in{' '}
-              <Info text="Fungerar med en export från den gamla appen, Discogs eller ett kalkylark sparat som CSV. Rubriker som Artist, Titel, Katalognummer, Pressningsland, Pressningsår, Skick och Status (Äger/Önskelista) känns igen. Inget sparas förrän du trycker Importera." />
+              <Info text="Fungerar med en export från den gamla appen, Discogs eller ett kalkylark sparat som CSV. Rubriker som Artist, Titel, Katalognummer, Matrisnummer, Skivbolag, Utgivningsland, Utgivningsår, Streckkod, Skick och Status (Äger/Önskelista) känns igen. Inget sparas förrän du trycker Importera." />
             </h2>
             <label className="btn btn-dark wide file-btn">
               Välj fil

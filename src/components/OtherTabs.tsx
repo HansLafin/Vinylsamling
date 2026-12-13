@@ -11,11 +11,6 @@ import { FIELDS } from './RecordDetail';
 import { useAppUi } from './appui';
 import { GUIDES } from '@/data/guides';
 
-const PHOTO_SLOTS = [
-  { key: 'etikett', label: 'Etikett', help: 'Ger artist, titel, katalognummer, skivbolag, etikettdesign, pressningsland och år.' },
-  { key: 'baksida', label: 'Baksida', help: 'Ger katalognummer, "Printed in …", år och ©/℗-text.' },
-  { key: 'deadwax', label: 'Deadwax A/B', help: 'Matrisnummer. Behövs bara för att skilja nästan likadana pressningar åt. Ta närbild i vinklat ljus.' },
-];
 
 const DRAFT = 'vinylsamling.fota.utkast';
 
@@ -185,21 +180,18 @@ export function FotaTab() {
         )}
       </section>
 
-      <div className="slots">
-        {PHOTO_SLOTS.map((s) => (
-          <div key={s.key} className="slot">
-            <button type="button" className="slot-btn" disabled aria-label={`Fota ${s.label}`}>
-              <span aria-hidden>＋</span>
-            </button>
-            <span className="slot-label">
-              {s.label} <Info text={s.help} label={`Om ${s.label}`} />
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="muted small">
-        Avläsning av etikett, baksida och deadwax kommer senare <Info text="Att läsa text på etiketter kräver bildigenkänning hos en AI-tjänst med en egen nyckel. Streckkod och manuell inmatning fungerar redan." />
-      </p>
+      <section className="card">
+        <h2>
+          Var hittar jag uppgifterna? <Info text="De här uppgifterna och ditt bedömda skick räcker för att hitta exakt rätt utgåva och värdera den. Omslagsbilden hämtar appen själv." />
+        </h2>
+        <ul className="where">
+          <li><b>Artist och albumtitel:</b> omslaget och etiketten.</li>
+          <li><b>Katalognummer:</b> omslagets rygg, baksidan och skivans mittetikett (t.ex. SHVL 804).</li>
+          <li><b>Matrisnummer (runout):</b> inristat i den blanka ytan mellan sista spåret och etiketten. Läs i snett ljus.</li>
+          <li><b>Skivbolag och utgivningsland:</b> etiketten och baksidan ("Made in Sweden", "Printed in UK").</li>
+          <li><b>Utgivningsår och streckkod:</b> etiketten och baksidan, om de finns.</li>
+        </ul>
+      </section>
 
       {!manual ? (
         <button type="button" className="btn btn-green wide" onClick={() => setManual(true)}>
