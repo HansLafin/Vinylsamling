@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
-import type { AppData, Condition, EditableField, Profile, Release, Settings } from './types';
+import type { AppData, Condition, EditableField, MyRating, Profile, Release, Settings } from './types';
 import { createTestData } from '@/data/testdata';
 import { normalize } from './match';
 
@@ -12,6 +12,7 @@ export const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === '1';
 export type Action =
   | { type: 'reset' }
   | { type: 'restore'; data: AppData }
+  | { type: 'setMyRating'; id: string; rating: MyRating | null }
   | { type: 'setCover'; id: string; coverUrl: string }
   | { type: 'updateRecord'; id: string; fields: Partial<Record<EditableField, string | number | null>>; condition?: Condition; conditionNote?: string }
   | { type: 'deleteRecord'; id: string }
@@ -73,6 +74,8 @@ export function reducer(s: AppData, a: Action): AppData {
       return PREVIEW ? createTestData() : emptyData();
     case 'restore':
       return a.data;
+    case 'setMyRating':
+      return { ...s, records: s.records.map((r) => (r.id === a.id ? { ...r, myRating: a.rating } : r)) };
     case 'setCover': {
       const rec = s.records.find((r) => r.id === a.id);
       if (!rec) return s;

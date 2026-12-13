@@ -3,7 +3,7 @@ import { normalize } from './match';
 import { fuzzyMatch } from './fuzzy';
 import { CONDITION_LABEL, CONDITION_ORDER } from './selectors';
 
-export type SortKey = 'artist' | 'year' | 'value' | 'condition' | 'country' | 'added';
+export type SortKey = 'artist' | 'year' | 'value' | 'condition' | 'country' | 'added' | 'mine';
 export const SORT_LABEL: Record<SortKey, string> = {
   artist: 'Artist',
   year: 'År',
@@ -11,6 +11,7 @@ export const SORT_LABEL: Record<SortKey, string> = {
   condition: 'Skick',
   country: 'Utgivningsland',
   added: 'Senast tillagd',
+  mine: 'Mitt betyg',
 };
 
 export interface Filters {
@@ -79,6 +80,8 @@ export function searchList(list: RecordView[], q: string): RecordView[] {
 
 const artistKey = (a: string) => normalize(a);
 
+const myRank = (v: RecordView) => ({ mycket_bra: 0, bra: 1, dalig: 3 } as Record<string, number>)[v.record.myRating ?? ''] ?? 2;
+
 export function sortList(list: RecordView[], key: SortKey): RecordView[] {
   const byArtist = (a: RecordView, b: RecordView) =>
     artistKey(a.release.artist).localeCompare(artistKey(b.release.artist), 'sv') ||
@@ -91,6 +94,7 @@ export function sortList(list: RecordView[], key: SortKey): RecordView[] {
     condition: (a, b) => CONDITION_ORDER.indexOf(a.record.condition) - CONDITION_ORDER.indexOf(b.record.condition) || byArtist(a, b),
     country: (a, b) => (a.release.country ?? 'ö').localeCompare(b.release.country ?? 'ö', 'sv') || byArtist(a, b),
     added: (a, b) => b.record.createdAt.localeCompare(a.record.createdAt),
+    mine: (a, b) => myRank(a) - myRank(b) || byArtist(a, b),
   };
   return [...list].sort(cmp[key]);
 }

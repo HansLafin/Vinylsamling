@@ -1,5 +1,4 @@
 'use client';
-import { StatsView } from './Stats';
 import { SokTab } from './SokTab';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StoreProvider, useStore } from '@/lib/store';
@@ -28,7 +27,6 @@ function renderView(v: View) {
     case 'edit': return <EditRecord recordId={v.recordId} />;
     case 'profile': return <MyProfile />;
     case 'import': return <ImportPanel />;
-    case 'stats': return <StatsView />;
   }
 }
 
