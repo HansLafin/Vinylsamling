@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { signOut } from '@/lib/auth';
+import { deleteMyAccount, exportMyData } from '@/lib/account';
 import { compare, isNewForMe, profileById, visibleRecords, type CompareKey } from '@/lib/selectors';
 import { sortList } from '@/lib/filters';
 import type { Privacy } from '@/lib/types';
@@ -283,11 +284,14 @@ export function MyProfile() {
       )}
 
       {mode === 'database' ? (
-        <section className="card">
-          <button type="button" className="btn btn-dark wide" onClick={() => signOut()}>
-            Logga ut
-          </button>
-        </section>
+        <>
+          <MyData isAdmin={me.role === 'admin'} />
+          <section className="card">
+            <button type="button" className="btn btn-dark wide" onClick={() => signOut()}>
+              Logga ut
+            </button>
+          </section>
+        </>
       ) : (
       <section className="card">
         <h2>Förhandsvisning</h2>
@@ -313,5 +317,59 @@ export function MyProfile() {
         />
       )}
     </div>
+  );
+}
+
+function MyData({ isAdmin }: { isAdmin: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [typed, setTyped] = useState('');
+  const run = async (fn: () => Promise<string | null>) => {
+    setBusy(true);
+    setMsg(null);
+    const e = await fn();
+    setBusy(false);
+    if (e) setMsg(e);
+  };
+  return (
+    <section className="card">
+      <h2>
+        Min data <Info text="Exporten innehåller din profil och alla dina skivor, med dina egna uppgifter och värden. Den visar bara din egen data, aldrig vännernas." />
+      </h2>
+      <div className="row-btns">
+        <button type="button" className="btn btn-dark" disabled={busy} onClick={() => run(() => exportMyData('csv'))}>
+          Exportera skivor (CSV)
+        </button>
+        <button type="button" className="btn btn-dark" disabled={busy} onClick={() => run(() => exportMyData('json'))}>
+          Exportera allt (JSON)
+        </button>
+      </div>
+      {isAdmin ? (
+        <p className="muted small">Du är administratör, så ditt konto kan inte raderas här. Det skyddar mot misstag.</p>
+      ) : !asking ? (
+        <button type="button" className="btn btn-danger-ghost wide" onClick={() => setAsking(true)}>
+          Radera mitt konto
+        </button>
+      ) : (
+        <div className="danger-box">
+          <p>Allt raderas för alltid: dina skivor, din önskelista, foton och din profil. Exportera först om du vill spara något.</p>
+          <label className="erow">
+            <span className="flabel">Skriv RADERA för att bekräfta</span>
+            <input value={typed} autoCapitalize="characters" onChange={(e) => setTyped(e.target.value)} />
+          </label>
+          <div className="row-btns">
+            <button type="button" className="btn btn-dark" onClick={() => { setAsking(false); setTyped(''); }}>
+              Avbryt
+            </button>
+            <button type="button" className="btn btn-danger" disabled={busy || typed.trim().toUpperCase() !== 'RADERA'} onClick={() => run(deleteMyAccount)}>
+              Radera för alltid
+            </button>
+          </div>
+        </div>
+      )}
+      {busy && <p className="status-box">Arbetar …</p>}
+      {msg && <p className="status-box">{msg}</p>}
+    </section>
   );
 }
