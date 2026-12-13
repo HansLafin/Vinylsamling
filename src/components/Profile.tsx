@@ -159,6 +159,7 @@ export function MyProfile() {
           {PREVIEW ? 'Återställ testdata' : 'Radera allt i telefonen'}
         </button>
       </section>
+      <p className="muted small version">Version {process.env.NEXT_PUBLIC_VERSION}</p>
 
       {confirm && (
         <Confirm

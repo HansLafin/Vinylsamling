@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { normalize } from './match';
+import { mbFetchBackground as mbFetch } from './mbFetch';
 import { PREVIEW } from './store';
 import { cleanTitle, coverArtArchive, itunes, mbReleaseGroup, musicbrainzSpotify, spotifyIdFromUrl } from './albumLookup';
 
@@ -42,7 +43,7 @@ function saveCache() {
   } catch {}
 }
 
-const keyFor = (artist: string, title: string) => normalize(artist) + '|' + normalize(title);
+export const keyFor = (artist: string, title: string) => normalize(artist) + '|' + normalize(title);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // En fråga åt gången per tjänst, med paus emellan, så att ingen tjänst överbelastas.
@@ -62,7 +63,6 @@ function pacer(gapMs: number) {
 }
 const itunesPace = pacer(3200); // iTunes tillåter ungefär 20 frågor i minuten
 const odesliPace = pacer(6500); // Odesli ungefär 10 i minuten
-const mbPace = pacer(1100); // MusicBrainz högst en i sekunden
 
 // iTunes svarar webbläsare via JSONP (en skript-tagg med en callback).
 let jsonpN = 0;
@@ -94,7 +94,6 @@ function jsonp(url: string): Promise<unknown> {
 }
 const itunesFetch = (url: string) =>
   itunesPace(async () => new Response(JSON.stringify(await jsonp(url)), { headers: { 'Content-Type': 'application/json' } }));
-const mbFetch = (url: string, init?: RequestInit) => mbPace(() => fetch(url, init));
 
 let odesliStopped = false;
 async function spotifyFromOdesli(appleUrl: string): Promise<string | null> {
@@ -102,9 +101,9 @@ async function spotifyFromOdesli(appleUrl: string): Promise<string | null> {
   const r = await odesliPace(() => fetch(`https://api.song.link/v1-alpha.1/links?url=${encodeURIComponent(appleUrl)}&userCountry=SE`));
   if (r.status === 429) {
     odesliStopped = true; // 429 betyder stopp, inte nya försök
-    return null;
+    throw new Error('odesli 429');
   }
-  if (!r.ok) return null;
+  if (!r.ok) throw new Error('odesli ' + r.status);
   const d = (await r.json()) as { linksByPlatform?: { spotify?: { url?: string } } };
   return spotifyIdFromUrl(d.linksByPlatform?.spotify?.url);
 }
@@ -127,45 +126,75 @@ async function findCover(artist: string, title: string): Promise<Entry> {
 }
 
 // Wikidata har Spotify-id för många album (egenskap P2205). Öppen, ingen nyckel.
-const wdPace = pacer(1000);
+// Wikidatas API svarar webbläsare när origin=* skickas med.
+const wdPace = pacer(700);
+const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&';
+type WdClaim = { mainsnak?: { datavalue?: { value?: unknown } } };
+type WdEntity = { labels?: Record<string, { value: string }>; claims?: Record<string, WdClaim[]> };
+const wd = async (q: string) => {
+  const r = await wdPace(() => fetch(WD + q));
+  if (!r.ok) throw new Error('wikidata ' + r.status);
+  return r.json();
+};
 async function wikidataSpotify(artist: string, title: string): Promise<string | null> {
-  const esc = (t: string) => t.replace(/\\/g, '').replace(/"/g, '\\"');
-  const q = `SELECT ?sp ?l ?pl WHERE {
-    SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org"; wikibase:api "EntitySearch";
-      mwapi:search "${esc(cleanTitle(title))}"; mwapi:language "en". ?a wikibase:apiOutputItem mwapi:item. }
-    ?a wdt:P2205 ?sp; wdt:P175 ?p. ?a rdfs:label ?l. ?p rdfs:label ?pl.
-  } LIMIT 200`;
-  const r = await wdPace(() => fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`));
-  if (!r.ok) return null;
-  const d = (await r.json()) as { results?: { bindings?: Record<string, { value: string }>[] } };
+  const t = cleanTitle(title);
+  const search = (await wd(`action=query&list=search&srlimit=10&srsearch=${encodeURIComponent(`${t} ${artist} haswbstatement:P2205`)}`)) as { query?: { search?: { title: string }[] } };
+  const ids = (search.query?.search ?? []).map((x) => x.title).filter((x) => /^Q\d+$/.test(x));
+  if (!ids.length) return null;
+  const ents = ((await wd(`action=wbgetentities&props=labels|claims&ids=${ids.join('|')}`)) as { entities?: Record<string, WdEntity> }).entities ?? {};
+  const val = (e: WdEntity, p: string) => (e.claims?.[p] ?? []).map((c) => c.mainsnak?.datavalue?.value);
+  const nt = normalize(t);
+  const cands = ids
+    .map((id) => ents[id])
+    .filter((e): e is WdEntity => !!e)
+    .filter((e) => Object.values(e.labels ?? {}).some((l) => normalize(cleanTitle(l.value)) === nt));
+  const performers = [...new Set(cands.flatMap((e) => val(e, 'P175').map((v) => (v as { id?: string })?.id).filter(Boolean) as string[]))];
+  if (!performers.length) return null;
+  const people = ((await wd(`action=wbgetentities&props=labels&ids=${performers.slice(0, 20).join('|')}`)) as { entities?: Record<string, WdEntity> }).entities ?? {};
   const na = normalize(artist);
-  const nt = normalize(cleanTitle(title));
-  for (const b of d.results?.bindings ?? []) {
-    const pl = normalize(b.pl?.value ?? '');
-    const l = normalize(cleanTitle(b.l?.value ?? ''));
-    const artistOk = pl === na || pl.includes(na) || na.includes(pl);
-    if (artistOk && l === nt && /^[A-Za-z0-9]{22}$/.test(b.sp?.value ?? '')) return b.sp.value;
+  for (const e of cands) {
+    const okArtist = val(e, 'P175').some((v) => {
+      const pid = (v as { id?: string })?.id;
+      return Object.values(people[pid ?? '']?.labels ?? {}).some((l) => {
+        const pl = normalize(l.value);
+        return pl === na || pl.includes(na) || na.includes(pl);
+      });
+    });
+    const sp = val(e, 'P2205').find((v) => typeof v === 'string' && /^[A-Za-z0-9]{22}$/.test(v)) as string | undefined;
+    if (okArtist && sp) return sp;
   }
   return null;
 }
 
 /** Spotify: Odesli med Apple-länken, sedan Wikidata, sedan MusicBrainz-länkar.
  *  Varje källa prövas för sig, så att en som inte svarar inte stoppar de andra. */
+/** Vad varje källa svarade senast, per album. Visas när albumet inte hittas, för felsökning. */
+export const spotifyTrace = new Map<string, string>();
+
 async function findSpotify(artist: string, title: string, appleUrl: string | null | undefined): Promise<string | null> {
-  const tries: (() => Promise<string | null>)[] = [
-    async () => (appleUrl ? spotifyFromOdesli(appleUrl) : null),
-    () => wikidataSpotify(artist, title),
-    async () => {
-      const group = await mbReleaseGroup(mbFetch, artist, title);
-      return group ? musicbrainzSpotify(mbFetch, group) : null;
-    },
+  const tries: [string, () => Promise<string | null>][] = [
+    ['Odesli', async () => (appleUrl ? spotifyFromOdesli(appleUrl) : null)],
+    ['Wikidata', () => wikidataSpotify(artist, title)],
+    [
+      'MusicBrainz',
+      async () => {
+        const group = await mbReleaseGroup(mbFetch, artist, title);
+        return group ? musicbrainzSpotify(mbFetch, group) : null;
+      },
+    ],
   ];
-  for (const t of tries) {
+  const notes: string[] = [];
+  for (const [name, t] of tries) {
     try {
       const id = await t();
       if (id) return id;
-    } catch {}
+      notes.push(`${name}: ingen träff`);
+    } catch {
+      notes.push(`${name}: svarade inte`);
+    }
   }
+  if (!appleUrl) notes.unshift('Apple: ingen träff');
+  spotifyTrace.set(keyFor(artist, title), notes.join(' · '));
   return null;
 }
 

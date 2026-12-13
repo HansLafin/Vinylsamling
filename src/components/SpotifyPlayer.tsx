@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Release } from '@/lib/types';
-import { useAlbumInfo } from '@/lib/albumInfo';
+import { keyFor, spotifyTrace, useAlbumInfo } from '@/lib/albumInfo';
 import { PREVIEW, useStore } from '@/lib/store';
 import { spotifyIdFromUrl } from '@/lib/albumLookup';
 import { Info } from './ui';
@@ -164,7 +164,7 @@ export function SpotifyPlayer({ release }: { release: Release }) {
           <p className="muted small">Står det Preview spelar Spotify 30 sekunder per låt här. Hela låtar får du i Spotify-appen.</p>
         </>
       )}
-      {!open && (
+      {!open && (done || PREVIEW) && (
         <div className="row-btns">
           {canPlay ? (
             <button type="button" className="btn btn-green" onClick={play}>
@@ -177,11 +177,11 @@ export function SpotifyPlayer({ release }: { release: Release }) {
         </div>
       )}
       {PREVIEW && <p className="muted small">Spelaren fungerar i den riktiga appen, inte i förhandsvisningen.</p>}
-      {!PREVIEW && !done && <p className="muted small">Letar efter albumet på Spotify …</p>}
+      {!PREVIEW && !done && <p className="status-box">Letar efter albumet på Spotify …</p>}
       {notFound && (
         <div className="paste-box">
           <p className="muted small">
-            Appen hittade inte albumet själv. Så här kopplar du det: tryck på knappen ovan, leta upp albumet i Spotify, tryck på de tre prickarna, Dela, Kopiera länk. Kom tillbaka hit och klistra in länken.
+            Appen hittade inte albumet själv{spotifyTrace.get(keyFor(release.artist, release.title)) ? ` (${spotifyTrace.get(keyFor(release.artist, release.title))})` : ''}. Så här kopplar du det: tryck på knappen ovan, leta upp albumet i Spotify, tryck på de tre prickarna, Dela, Kopiera länk. Kom tillbaka hit och klistra in länken.
           </p>
           <form
             className="inline-form"

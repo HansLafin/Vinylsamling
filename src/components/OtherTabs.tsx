@@ -1,4 +1,5 @@
 'use client';
+import { mbFetch } from '@/lib/mbFetch';
 import { useEffect, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER } from '@/lib/selectors';
@@ -65,7 +66,7 @@ export function FotaTab() {
     setMsg(null);
     setHits(null);
     try {
-      const found = await lookupBarcode((u, i) => fetch(u, i), c);
+      const found = await lookupBarcode(mbFetch, c);
       if (!found.length) {
         setMsg(`Streckkoden ${c} finns inte i musikdatabasen. Skriv in skivan manuellt, så sparas streckkoden med.`);
         setVals((v) => ({ ...v, barcode: c }));
@@ -158,7 +159,25 @@ export function FotaTab() {
           </button>
         </form>
         {busy && <p className="status-box">{busy}</p>}
-        {msg && <p className="status-box">{msg}</p>}
+        {msg && (
+          <div className="status-box">
+            <p>{msg}</p>
+            {!manual && (
+              <button
+                type="button"
+                className="btn btn-green btn-sm"
+                onClick={() => {
+                  setManual(true);
+                  setMsg(null);
+                  setTimeout(() => document.getElementById('manuell')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                }}
+              >
+                Fortsätt utan streckkod
+              </button>
+            )}
+          </div>
+        )}
+        <p className="muted small">Streckkoden är frivillig. Saknas den, eller hittas den inte, skriv in skivan manuellt.</p>
         {hits && (
           <>
             <p className="muted small">Välj den som stämmer med din skiva. Kolla land och skivbolag på etiketten.</p>
@@ -198,7 +217,7 @@ export function FotaTab() {
           Skriv in manuellt
         </button>
       ) : (
-        <section className="card">
+        <section className="card" id="manuell">
           <div className="sheet-head">
             <h2>{extra.mbReleaseGroupId ? 'Stämmer uppgifterna?' : 'Skriv in manuellt'}</h2>
             <button type="button" className="btn btn-green btn-close" onClick={reset}>
