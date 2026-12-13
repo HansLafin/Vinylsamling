@@ -193,8 +193,7 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 /* ---------- Detaljvy ---------- */
 .detail-top { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 /* Stäng följer med när du scrollar: svävar högst upp till höger */
-.layer.overlay .detail-top { position: sticky; top: 6px; z-index: 5; pointer-events: none; }
-.layer.overlay .detail-top > * { pointer-events: auto; box-shadow: 0 4px 14px #000a; }
+.layer.overlay .detail-top { position: sticky; top: -4px; z-index: 5; margin: -8px -14px 0; padding: 8px 14px 8px; background: linear-gradient(var(--bg) 82%, #07080700); }
 .edit-title { font-size: 20px; margin-right: auto; }
 .detail-head { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: end; }
 .detail-head h1 { font-size: 24px; }
@@ -204,8 +203,8 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .pill.dim { background: var(--surface-2); color: var(--muted); }
 .card { background: #121513e6; border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
 .fold-head { display: flex; align-items: center; gap: 8px; }
-.fold-btn { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; padding: 6px 0; min-height: 40px; cursor: pointer; text-align: left; }
-.fold-head .fold-btn { order: 0; } .fold-head > :not(.fold-btn) { order: 1; }
+.fold-btn { display: flex; align-items: center; gap: 8px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; padding: 6px 0; min-height: 40px; cursor: pointer; text-align: left; }
+.fold-toggle { margin-left: auto; width: 48px; height: 48px; margin-right: -8px; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; flex: none; }
 .fold-chev { order: 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: var(--green-ink); font-size: 18px; font-weight: 800; flex: none; }
 .story { display: grid; gap: 8px; }
 .story h3 { font-size: 14px; margin: 6px 0 2px; color: var(--green); }

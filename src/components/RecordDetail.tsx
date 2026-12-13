@@ -15,11 +15,12 @@ import { ValueCard } from './ValueCard';
 export const FIELDS: { key: EditableField; label: string; help: string; numeric?: boolean }[] = [
   { key: 'artist', label: 'Artist', help: 'Artisten eller gruppen. Grunden för att hitta rätt skiva.' },
   { key: 'title', label: 'Albumtitel', help: 'Albumets titel. Grunden för att hitta rätt skiva.' },
+  { key: 'genre', label: 'Genre', help: 'Musikstil, till exempel Pop eller Rock. Hämtas automatiskt när det går. Du kan ändra den här. Används i Filtrera.' },
   { key: 'catalogNo', label: 'Katalognummer', help: 'Står oftast på omslagets rygg, baksidan och skivans mittetikett, till exempel SHVL 804 eller PCS 7067. Skiljer olika länders och årtals utgåvor åt.' },
   { key: 'matrixA', label: 'Matrisnummer sida A', help: 'Runout: tecken och siffror som är inristade eller stämplade i den blanka ytan mellan sista spåret och mittetiketten. Avslöjar om det är en förstautgåva eller en senare återpressning.' },
   { key: 'matrixB', label: 'Matrisnummer sida B', help: 'Samma sak på sida B.' },
   { key: 'label', label: 'Skivbolag', help: 'Står på etiketten och baksidan av omslaget, till exempel Parlophone, CBS, EMI eller Sonet.' },
-  { key: 'country', label: 'Utgivningsland', help: 'Står på etiketten och baksidan, till exempel "Made in Sweden" eller "Printed in UK". "Made in EEC" betyder Europa.' },
+  { key: 'country', label: 'Pressningsland', help: 'Står på etiketten och baksidan, till exempel "Made in Sweden" eller "Printed in UK". "Made in EEC" betyder Europa.' },
   { key: 'year', label: 'Utgivningsår', help: 'Året för just den här utgåvan, inte albumets första utgåva. Gör sökningen snabbare.', numeric: true },
   { key: 'barcode', label: 'Streckkod', help: 'EAN-koden på baksidan, när den finns. Gör sökningen snabbare. Äldre skivor saknar ofta streckkod.' },
 ];

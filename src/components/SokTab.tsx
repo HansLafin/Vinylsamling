@@ -473,11 +473,17 @@ export function SokTab() {
             className="search-row"
             onSubmit={(e) => {
               e.preventDefault();
+              if (loading) return;
+              if (qa.trim().length < 2) {
+                setError('Skriv en artist först, minst två bokstäver.');
+                (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus();
+                return;
+              }
               searchBest();
             }}
           >
             <input type="search" inputMode="search" enterKeyHint="search" placeholder="Artist" value={qa} onChange={(e) => setQa(e.target.value)} aria-label="Artist" />
-            <button type="submit" className="btn btn-green" disabled={qa.trim().length < 2 || loading}>
+            <button type="submit" className="btn btn-green">
               Visa bästa album
             </button>
           </form>
@@ -490,11 +496,17 @@ export function SokTab() {
             className="search-row"
             onSubmit={(e) => {
               e.preventDefault();
+              if (loading) return;
+              if (q.trim().length < 2) {
+                setError('Skriv en artist eller ett album först, minst två bokstäver.');
+                (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus();
+                return;
+              }
               searchAlbums();
             }}
           >
             <input type="search" inputMode="search" enterKeyHint="search" placeholder="Artist och/eller album" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Artist och/eller album" />
-            <button type="submit" className="btn btn-green" disabled={q.trim().length < 2 || loading}>
+            <button type="submit" className="btn btn-green">
               Sök
             </button>
           </form>

@@ -321,7 +321,7 @@ export function FotaTab() {
             }}
           >
             <input inputMode="numeric" placeholder="Eller skriv siffrorna" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Streckkodens siffror" />
-            <button type="submit" className="btn btn-dark" disabled={!!busy || typed.replace(/\D/g, '').length < 8}>
+            <button type="submit" className="btn btn-dark" disabled={!!busy}>
               Sök
             </button>
           </form>

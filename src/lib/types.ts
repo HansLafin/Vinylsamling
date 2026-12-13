@@ -22,6 +22,8 @@ export interface Release {
   barcode?: string | null;
   coverUrl?: string | null;
   history?: string | null;
+  /** Musikstil, till exempel Pop eller Rock. Hämtas automatiskt, kan ändras. */
+  genre?: string | null;
 }
 
 /** Värdering per release (tabellen valuations). */
@@ -99,7 +101,8 @@ export type EditableField =
   | 'year'
   | 'label'
   | 'labelDesign'
-  | 'barcode';
+  | 'barcode'
+  | 'genre';
 
 /** En skiva sammansatt av exemplar + pressning + värde, så som vyerna visar den. */
 export interface RecordView {

@@ -23,7 +23,7 @@ export type Action =
   | { type: 'updateSettings'; patch: Partial<Settings> }
   | { type: 'setValue'; releaseId: string; valueSek: number; basis: string; source: string }
   | { type: 'clearValue'; releaseId: string }
-  | { type: 'setReleaseInfo'; releaseId: string; patch: Partial<Pick<Release, 'discogsReleaseId' | 'spotifyAlbumId' | 'coverUrl' | 'mbReleaseGroupId'>> };
+  | { type: 'setReleaseInfo'; releaseId: string; patch: Partial<Pick<Release, 'discogsReleaseId' | 'spotifyAlbumId' | 'coverUrl' | 'mbReleaseGroupId' | 'genre'>> };
 
 const ME = 'me';
 
