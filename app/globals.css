@@ -350,3 +350,4 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .player-row { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .player-row .needle { font-size: 15px; }
 .open-album { margin-top: 12px; display: inline-flex; }
+.paste-box { margin-top: 10px; display: grid; gap: 8px; }
