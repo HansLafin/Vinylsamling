@@ -343,3 +343,4 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .btn-block { display: block; width: 100%; margin-top: 12px; }
 .where { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .where b { color: var(--ink); font-weight: 600; }
+.small-head { font-size: 14px; margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }

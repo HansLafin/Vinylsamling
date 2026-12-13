@@ -91,17 +91,38 @@ export function townPos(hometown: string | null | undefined): [number, number] |
   return TOWNS[k] ?? null;
 }
 
+// Overpass har flera officiella servrar. Svarar den första inte provas nästa.
+// 429 betyder stopp: då provas ingen annan server.
+export const OVERPASS_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+
 /** Hämta alla butiker från Overpass, direkt från telefonen. Tomt svar räknas som fel. */
 export async function fetchShops(f: (u: string, i?: RequestInit) => Promise<Response>): Promise<Shop[]> {
-  const r = await f('https://overpass-api.de/api/interpreter', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'data=' + encodeURIComponent(OVERPASS_QUERY),
-  });
-  if (r.status === 429 || r.status === 504) throw new Error('Kartdatabasen är upptagen just nu. Försök igen om en stund.');
-  if (!r.ok) throw new Error('Butikerna kunde inte hämtas just nu.');
-  const d = (await r.json()) as { elements?: OsmEl[] };
-  const shops = parseShops(d.elements ?? []);
-  if (!shops.length) throw new Error('Butikerna kunde inte hämtas just nu. Försök igen senare.');
-  return shops;
+  let last = 'Butikerna kunde inte hämtas just nu. Försök igen om en stund.';
+  for (const url of OVERPASS_SERVERS) {
+    let r: Response;
+    try {
+      r = await f(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'data=' + encodeURIComponent(OVERPASS_QUERY),
+      });
+    } catch {
+      continue; // servern svarade inte alls
+    }
+    if (r.status === 429) throw new Error('Kartdatabasen ber oss vänta. Försök igen om en stund.');
+    if (!r.ok) {
+      if (r.status === 504) last = 'Kartdatabasen är upptagen just nu. Försök igen om en stund.';
+      continue;
+    }
+    try {
+      const d = (await r.json()) as { elements?: OsmEl[] };
+      const shops = parseShops(d.elements ?? []);
+      if (shops.length) return shops;
+    } catch {}
+  }
+  throw new Error(last);
 }

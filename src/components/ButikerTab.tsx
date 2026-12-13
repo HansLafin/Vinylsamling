@@ -30,6 +30,7 @@ export function ButikerTab({ active }: { active: boolean }) {
   const markers = useRef(new Map<string, Marker>());
   const [mapReady, setMapReady] = useState(false);
   const [shops, setShops] = useState<Shop[] | null>(null);
+  const fitted = useRef(false);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sel, setSel] = useState<Shop | null>(null);
@@ -55,6 +56,7 @@ export function ButikerTab({ active }: { active: boolean }) {
       return;
     }
     const at = new Date().toISOString();
+    setError(null);
     fetchShops((u, i) => fetch(u, i))
       .then((list) => {
         setShops(list);
@@ -113,6 +115,14 @@ export function ButikerTab({ active }: { active: boolean }) {
         mk.on('click', () => setSel(s));
         markers.current.set(s.id, mk);
       }
+      // Syns inga butiker där kartan startar: zooma ut så att de närmaste syns.
+      if (!fitted.current && shops.length) {
+        fitted.current = true;
+        const c = m.getCenter();
+        const nearest = [...shops].sort((a, b) => km({ lat: c.lat, lon: c.lng }, a) - km({ lat: c.lat, lon: c.lng }, b)).slice(0, 5);
+        const inView = shops.some((x) => m.getBounds().contains([x.lat, x.lon]));
+        if (!inView) m.fitBounds(L.latLngBounds([[c.lat, c.lng], ...nearest.map((x) => [x.lat, x.lon] as [number, number])]), { padding: [30, 30], maxZoom: 13 });
+      }
     });
     return () => {
       alive = false;
@@ -162,7 +172,15 @@ export function ButikerTab({ active }: { active: boolean }) {
       {locMsg && <p className="status-box">{locMsg}</p>}
       <div className="map" ref={host} role="application" aria-label="Karta med skivbutiker" />
       {!shops && <p className="status-box">Hämtar butiker …</p>}
-      {error && <p className="status-box">{error}</p>}
+      {error && (
+        <div className="status-box">
+          <p>{error}</p>
+          <button type="button" className="btn btn-green btn-sm" onClick={() => setShops(null)}>
+            Försök igen
+          </button>
+        </div>
+      )}
+      {shops && shops.length > 0 && <p className="muted small">{shops.length} butiker i Sverige. De närmaste står under kartan.</p>}
 
       {sel && (
         <section className="card shop-card">
