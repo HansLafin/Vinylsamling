@@ -67,12 +67,13 @@ SELECT ?artist ?artistLabel ?album ?albumLabel ?links (SAMPLE(?d) AS ?date) (SAM
   OPTIONAL { ?album wdt:P577 ?d }
   OPTIONAL { ?album wdt:P436 ?r }
   OPTIONAL { ?album wdt:P444 ?sc }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "sv,en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "sv,en,mul". }
 } GROUP BY ?artist ?artistLabel ?album ?albumLabel ?links LIMIT 400`);
 
   // Flera artister kan heta likadant: välj den vars album är mest omskrivna.
   const byArtist = new Map<string, typeof rows>();
-  for (const x of rows) if (x.artist) byArtist.set(x.artist.value, [...(byArtist.get(x.artist.value) ?? []), x]);
+  // En artist utan namn (bara ett Wikidata-id som Q190155) är osäker och hoppas över.
+  for (const x of rows) if (x.artist && x.artistLabel?.value && !/^Q\d+$/.test(x.artistLabel.value)) byArtist.set(x.artist.value, [...(byArtist.get(x.artist.value) ?? []), x]);
   let chosen: typeof rows = [];
   let top = -1;
   for (const list of byArtist.values()) {

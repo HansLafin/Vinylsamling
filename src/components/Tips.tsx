@@ -5,7 +5,7 @@ import { uid, useStore } from '@/lib/store';
 import { visibleRecords } from '@/lib/selectors';
 import { normalize } from '@/lib/match';
 import { SpotifyButton, prefetchSpotify } from './SpotifyButton';
-import { makeTips, tipKey, type Tip } from '@/lib/tips';
+import { makeTips, similarTips, tipKey, type Tip } from '@/lib/tips';
 import { Cover, Info, scrollInView } from './ui';
 import { MY_RATING_LABEL, type MyRating } from '@/lib/types';
 
@@ -40,16 +40,7 @@ export function TipsCard() {
   const [tips, setTips] = useState<Tip[] | null>(null);
   const tipsRef = useRef<Tip[] | null>(null);
   tipsRef.current = tips;
-  // Tips du lagt på önskelistan nu: tipsets nyckel → skivans id.
-  const [added, setAdded] = useState<Map<string, string>>(new Map());
-  const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  const [picked, setPicked] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const pickRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (picked) scrollInView(pickRef.current);
-  }, [picked]);
 
   // En körning åt gången. Den stoppas bara när du lämnar Tips, eller om alla betyg tas bort.
   const run = useRef(0);
@@ -72,9 +63,128 @@ export function TipsCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
-  const tipSig = (tips ?? []).map((t) => t.title).join('|');
+  const rated = all.filter((v) => v.record.myRating).length;
+
+  // Hitta liknande: sök på en artist eller ett album.
+  const [q, setQ] = useState('');
+  const [sim, setSim] = useState<{ q: string; artist: string | null; tips: Tip[]; done: boolean; error: string | null } | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const simRun = useRef(0);
+  useEffect(() => () => void simRun.current++, []);
+  const searchSimilar = () => {
+    const text = q.trim();
+    if (text.length < 2) {
+      setHint('Skriv en artist eller ett album först, minst två bokstäver.');
+      return false;
+    }
+    setHint(null);
+    const me = ++simRun.current;
+    const live = () => simRun.current === me;
+    setSim({ q: text, artist: null, tips: [], done: false, error: null });
+    similarTips(text, new Set([...owned, ...dismissed]), bad, (t) => live() && setSim((s) => (s ? { ...s, tips: t } : s)), live)
+      .then((r) => {
+        if (!live()) return;
+        if (!r) setSim((s) => (s ? { ...s, done: true, error: `Hittade ingen artist eller skiva som heter ${text}. Kontrollera stavningen.` } : s));
+        else setSim((s) => (s ? { ...s, artist: r.artist, tips: r.tips, done: true } : s));
+      })
+      .catch(() => live() && setSim((s) => (s ? { ...s, done: true, error: 'Kunde inte hämta förslag just nu. Kontrollera att du har internet och försök igen.' } : s)));
+    return true;
+  };
+  const clearSimilar = () => {
+    simRun.current++;
+    setSim(null);
+    setQ('');
+    setHint(null);
+  };
+
+  const search = (
+    <section className="card tips-find">
+      <h3 className="tips-find-h">Hitta liknande</h3>
+      <form
+        className="search-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!searchSimilar()) (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus();
+          else (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.blur();
+        }}
+      >
+        <input type="search" inputMode="search" enterKeyHint="search" placeholder="Artist eller album" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Artist eller album" />
+        <button type="submit" className="btn btn-green">
+          Sök
+        </button>
+      </form>
+      {hint && <p className="status-box">{hint}</p>}
+      {sim && (
+        <button type="button" className="btn btn-dark btn-sm tips-back" onClick={clearSimilar}>
+          ✕ Rensa, visa mina tips
+        </button>
+      )}
+    </section>
+  );
+
+  if (sim) {
+    const empty = sim.error ?? (!sim.done ? 'Letar efter liknande artister …' : `Hittade inga nya förslag som liknar ${sim.artist ?? sim.q}. Skivor du redan har visas inte.`);
+    return (
+      <div className="tips">
+        {search}
+        {!sim.error && <p className="muted small">
+          {sim.tips.length ? `Bästa albumet från artister som liknar ${sim.tips[0].why.replace(/^Liknar /, '')}.` : `Liknar ${sim.q}`}{' '}
+          <Info text="Förslagen kommer från artister som liknar den du sökte på. Från varje artist visas det bästa albumet, kritikernas bästa först. Skivor du redan har, skivor du tagit bort och artister du gett Dålig visas inte." />
+        </p>}
+        <TipList key={'sim:' + sim.q} tips={sim.tips} empty={empty} />
+        {!sim.done && sim.tips.length > 0 && <p className="muted small">Letar efter fler …</p>}
+      </div>
+    );
+  }
+
+  if (!liked.length) {
+    return (
+      <div className="tips">
+        {search}
+        {all.length < 1 ? (
+          <p className="empty">Lägg till skivor i samlingen och ge dem betyg, så får du egna tips här.</p>
+        ) : (
+          <section className="card">
+            <p className="muted small">
+              {rated ? 'Ge några skivor betyget Mycket bra eller Bra, så får du tips här.' : 'Öppna en skiva och tryck Mycket bra, Bra eller Dålig under Mitt betyg. Då får du tips här på skivor du kan gilla.'}
+            </p>
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="tips">
+      {search}
+      <p className="muted small">
+        Skivor du kan gilla, utifrån ditt betyg. Tryck på en skiva för att lägga den på önskelistan, lyssna, köpa eller ta bort den.{' '}
+        <Info text="Fler album av artister du gillar, kritikernas bästa först, och liknande artister. Skivor du redan har, skivor du tagit bort och artister du gett Dålig visas inte. Tar du bort ett tips kommer ett nytt i stället." />
+      </p>
+      <TipList tips={tips ?? []} empty={tips ? (done ? 'Inga fler tips just nu. Ge fler skivor betyg, så kommer nya.' : 'Letar efter tips …') : null} />
+    </div>
+  );
+}
+
+/** Tipsen som omslag. Tryck på ett för önskelista, Spotify, köp eller ta bort. */
+function TipList({ tips, empty }: { tips: Tip[]; empty: string | null }) {
+  const { data, me, dispatch } = useStore();
+  const all = useMemo(() => visibleRecords(data, me.id, me.id), [data, me.id]);
+  const owned = useMemo(() => new Set(all.map((v) => key(v.release.artist, v.release.title))), [all]);
+  const dismissed = useMemo(() => new Set(data.settings?.dismissedTips ?? []), [data.settings?.dismissedTips]);
+  // Tips du lagt på önskelistan nu: tipsets nyckel → skivans id.
+  const [added, setAdded] = useState<Map<string, string>>(new Map());
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const pickRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!tips?.length) return;
+    if (picked) scrollInView(pickRef.current);
+  }, [picked]);
+
+  const tipSig = tips.map((t) => t.title).join('|');
+  useEffect(() => {
+    if (!tips.length) return;
     let live = true;
     const t = setTimeout(() => prefetchSpotify(tips.slice(0, 12), () => live), 1500);
     return () => {
@@ -84,25 +194,13 @@ export function TipsCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tipSig]);
 
-  const rated = all.filter((v) => v.record.myRating).length;
-  if (!liked.length) {
-    if (all.length < 1) return <p className="empty">Lägg till skivor i samlingen först, så får du tips här.</p>;
-    return (
-      <section className="card tips">
-        <p className="muted small">
-          {rated ? 'Ge några skivor betyget Mycket bra eller Bra, så får du tips här.' : 'Öppna en skiva och tryck Mycket bra, Bra eller Dålig under Mitt betyg. Då får du tips här på skivor du kan gilla.'}
-        </p>
-      </section>
-    );
-  }
-
   const want = (t: Tip) => {
     const id = uid();
     dispatch({ type: 'addRecord', id, status: 'wanted', condition: 'inte_bedomt', release: { artist: t.artist, title: t.title, year: t.year } });
     setAdded((s) => new Map(s).set(key(t.artist, t.title), id));
   };
 
-  const list = (tips ?? [])
+  const list = tips
     .filter((t) => !dismissed.has(key(t.artist, t.title)))
     .filter((t) => !owned.has(key(t.artist, t.title)) || added.has(key(t.artist, t.title)))
     .slice(0, SHOW);
@@ -115,11 +213,7 @@ export function TipsCard() {
   const sel = list.find((t) => key(t.artist, t.title) === picked) ?? null;
 
   return (
-    <div className="tips">
-      <p className="muted small">
-        Skivor du kan gilla, utifrån ditt betyg. Tryck på en skiva för att lägga den på önskelistan, lyssna, köpa eller ta bort den.{' '}
-        <Info text="Fler album av artister du gillar, kritikernas bästa först, och liknande artister. Skivor du redan har, skivor du tagit bort och artister du gett Dålig visas inte. Tar du bort ett tips kommer ett nytt i stället." />
-      </p>
+    <>
       {note && !sel && <p className="ok-text">{note}</p>}
       {sel && (
         <section className="card tip-pick" ref={pickRef}>
@@ -173,7 +267,7 @@ export function TipsCard() {
           })()}
         </section>
       )}
-      {tips && list.length === 0 && <p className="status-box">{done ? 'Inga fler tips just nu. Ge fler skivor betyg, så kommer nya.' : 'Letar efter tips …'}</p>}
+      {empty && list.length === 0 && <p className="status-box">{empty}</p>}
       <ul className="gallery">
         {list.map((t) => {
           const k = key(t.artist, t.title);
@@ -194,6 +288,6 @@ export function TipsCard() {
           );
         })}
       </ul>
-    </div>
+    </>
   );
 }
