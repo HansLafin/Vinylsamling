@@ -294,13 +294,13 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 
 /* ---------- Spotify-spelare med snurrande skiva och nål (animation 1 och 2) ---------- */
 .embed-host { height: 0; overflow: hidden; border-radius: 12px; }
-.embed-host.show { height: 152px; }
+.embed-host.show { height: 352px; margin-top: 4px; }
 .embed-host iframe { display: block; border: 0; border-radius: 12px; }
 .player { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .player-top { align-self: stretch; display: flex; justify-content: flex-end; }
-.deck { position: relative; width: min(72vw, 290px); aspect-ratio: 1; margin: 18px 0 4px; }
-.deck-record { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 10px 30px #000c, 0 0 0 1px #2a2f2b;
-  background: repeating-radial-gradient(circle, #0b0b0b 0 2px, #161616 2px 4px); display: grid; place-items: center; }
+.deck { position: relative; width: min(52vw, 200px); aspect-ratio: 1; margin: 10px 0 4px; }
+.deck-record { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 3px #3fb56a99, 0 0 24px #1db95455, 0 10px 30px #000c;
+  background: repeating-radial-gradient(circle, #111 0 3px, #1d211e 3px 5px); display: grid; place-items: center; }
 .deck-record::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, #fff0 0 10%, #ffffff18 14%, #fff0 18% 60%, #ffffff10 64%, #fff0 68%); }
 .deck-label { width: 38%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px #0a0a0a; }
 .deck-label .cover { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
@@ -344,3 +344,9 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .where { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 .where b { color: var(--ink); font-weight: 600; }
 .small-head { font-size: 14px; margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
+
+/* Spelvyn (som i Muse): skiva med grön etikett och grön kant, nål och text + Stäng på en rad. */
+.deck-label { background: radial-gradient(circle, #050505 0 9%, #3f9a5a 10% 100%); width: 40%; }
+.player-row { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.player-row .needle { font-size: 15px; }
+.open-album { margin-top: 12px; display: inline-flex; }
