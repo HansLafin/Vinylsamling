@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { visibleRecords } from '@/lib/selectors';
 import { normalize } from '@/lib/match';
-import { knownSpotify } from '@/lib/albumInfo';
+import { SpotifyButton } from './SpotifyButton';
 import { makeTips, type Tip } from '@/lib/tips';
 import { Cover, Info, scrollInView } from './ui';
 
@@ -71,10 +71,6 @@ export function TipsCard() {
 
   const list = (tips ?? []).filter((t) => !owned.has(key(t.artist, t.title)) || added.has(key(t.artist, t.title)));
   const sel = list.find((t) => key(t.artist, t.title) === picked) ?? null;
-  const spotify = (t: Tip) => {
-    const id = knownSpotify(t.artist, t.title);
-    return id ? `spotify:album:${id}` : `spotify:search:${encodeURIComponent(`${t.artist} ${t.title}`)}`;
-  };
 
   return (
     <div className="tips">
@@ -97,9 +93,9 @@ export function TipsCard() {
                 ＋ Önskelista
               </button>
             )}
-            <a className="btn btn-green btn-sm" href={spotify(sel)}>
+            <SpotifyButton className="btn btn-green btn-sm" artist={sel.artist} title={sel.title} busyLabel="Letar upp albumet …">
               ▶ Spotify
-            </a>
+            </SpotifyButton>
             <a className="btn btn-dark btn-sm" href={`https://www.tradera.com/search?q=${encodeURIComponent(`${sel.artist} ${sel.title} vinyl`)}`} target="_blank" rel="noreferrer">
               Köp ↗
             </a>
