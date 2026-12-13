@@ -174,11 +174,13 @@ export function Fold({ title, info, children, className = '' }: { title: ReactNo
       <div className="fold-head">
         <button type="button" className="fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <span className="fold-title">{title}</span>
+        </button>
+        {info}
+        <button type="button" className="fold-toggle" aria-label={open ? 'Fäll ihop' : 'Fäll ut'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <span className="fold-chev" aria-hidden>
             {open ? '−' : '+'}
           </span>
         </button>
-        {info}
       </div>
       {open && <div className="fold-body">{children}</div>}
     </section>

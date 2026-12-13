@@ -39,6 +39,7 @@ interface ItunesAlbum {
   collectionViewUrl?: string;
   collectionType?: string;
   trackCount?: number;
+  primaryGenreName?: string;
 }
 
 /** Välj bästa träff: rätt artist, rätt titel, vanliga albumet före deluxe. */

@@ -3,11 +3,12 @@ import { listText, prepareListShare, sendPreparedShare, type PreparedShare } fro
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, visibleRecords } from '@/lib/selectors';
-import { activeKeys, applyFilters, countFor, filterLabel, searchList, sortList, SORT_LABEL, VALUE_LABEL, type FilterKey, type Filters, type SortKey } from '@/lib/filters';
-import { MY_RATING_LABEL, type Profile, type RecordView } from '@/lib/types';
+import { activeKeys, applyFilters, countFor, filterLabel, searchList, sortList, SORT_LABEL, type FilterKey, type Filters, type SortKey } from '@/lib/filters';
+import { MY_RATING_LABEL, type MyRating, type Profile, type RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
 import { TipsCard } from './Tips';
+import { useGenreFill } from './GenreFill';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
 import { exampleStart } from '@/data/testdata';
@@ -29,6 +30,7 @@ const SORT_KEY = 'myvinylworld.sort.v1';
 
 export function CollectionTab() {
   const { data, me } = useStore();
+  useGenreFill();
   const { push } = useStack();
   const { justAdded } = useAppUi();
   const [view, setView] = useState<'owned' | 'wanted' | 'tips'>('owned');
@@ -210,15 +212,17 @@ export function CollectionTab() {
 }
 
 function FilterSheet({ list, filters, onPick, onClose }: { list: RecordView[]; filters: Filters; onPick: (f: Filters) => void; onClose: () => void }) {
-  const [pressing, setPressing] = useState(filters.pressing ?? '');
   const uniq = <T,>(xs: (T | null | undefined)[]) => [...new Set(xs.filter((x): x is T => x != null && x !== ''))];
   const artists = uniq(list.map((v) => v.release.artist)).sort((a, b) => a.localeCompare(b, 'sv'));
   const countries = uniq(list.map((v) => v.release.country)).sort((a, b) => a.localeCompare(b, 'sv'));
-  const decades = uniq(list.map((v) => (v.release.year ? Math.floor(v.release.year / 10) * 10 : null))).sort();
+  // Genre: samma genre med olika stavning (pop/Pop) räknas som en.
+  const genres = [...new Map(list.filter((v) => v.release.genre?.trim()).map((v) => [v.release.genre!.trim().toLowerCase(), v.release.genre!.trim()])).values()].sort((a, b) => a.localeCompare(b, 'sv'));
 
   function Opt<K extends FilterKey>({ k, v, label }: { k: K; v: Filters[K]; label: string }) {
     const on = filters[k] === v;
     const n = countFor(list, k, { ...filters, [k]: v });
+    // Val som inte ger några skivor visas inte (utom det som redan är valt).
+    if (n === 0 && !on) return null;
     return (
       <button type="button" className={'chip' + (on ? ' on' : '')} onClick={() => onPick({ ...filters, [k]: on ? undefined : v })}>
         {label} <b>{n}</b>
@@ -233,34 +237,33 @@ function FilterSheet({ list, filters, onPick, onClose }: { list: RecordView[]; f
           <h2>Filtrera</h2>
           <CloseButton onClick={onClose} />
         </div>
-        <h3>Artist</h3>
-        <div className="chips">{artists.map((a) => <Opt key={a} k="artist" v={a} label={a} />)}</div>
-        <h3>Utgivningsland</h3>
-        <div className="chips">{countries.map((c) => <Opt key={c} k="country" v={c} label={c} />)}</div>
-        <h3>År</h3>
-        <div className="chips">{decades.map((d) => <Opt key={d} k="decade" v={d} label={`${d}-tal`} />)}</div>
+        {artists.length > 0 && (
+          <>
+            <h3>Artist</h3>
+            <div className="chips">{artists.map((a) => <Opt key={a} k="artist" v={a} label={a} />)}</div>
+          </>
+        )}
+        <h3>Betyg</h3>
+        <div className="chips">
+          {(['mycket_bra', 'bra', 'dalig'] as MyRating[]).map((k) => (
+            <Opt key={k} k="rating" v={k} label={MY_RATING_LABEL[k]} />
+          ))}
+          <Opt k="rating" v="none" label="Inget betyg" />
+        </div>
         <h3>Skick</h3>
         <div className="chips">{CONDITION_ORDER.map((c) => <Opt key={c} k="condition" v={c} label={CONDITION_LABEL[c]} />)}</div>
-        <h3>Värde</h3>
-        <div className="chips">{(Object.keys(VALUE_LABEL) as (keyof typeof VALUE_LABEL)[]).map((k) => <Opt key={k} k="value" v={k} label={VALUE_LABEL[k]} />)}</div>
-        <h3>Tillagd</h3>
-        <div className="chips">
-          <Opt k="added" v={7} label="Senaste 7 dagarna" />
-          <Opt k="added" v={30} label="Senaste 30 dagarna" />
-        </div>
-        <h3>Pressning innehåller</h3>
-        <form
-          className="inline-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onPick({ ...filters, pressing: pressing.trim() || undefined });
-          }}
-        >
-          <input value={pressing} onChange={(e) => setPressing(e.target.value)} placeholder="Katalog, matris, bolag …" enterKeyHint="search" />
-          <button type="submit" className="btn btn-green">
-            Visa skivorna
-          </button>
-        </form>
+        <h3>Genre</h3>
+        {genres.length > 0 ? (
+          <div className="chips">{genres.map((g) => <Opt key={g} k="genre" v={g} label={g} />)}</div>
+        ) : (
+          <p className="muted small">Ingen genre hämtad ännu. Appen hämtar den för dina skivor efter hand.</p>
+        )}
+        <h3>Pressningsland</h3>
+        {countries.length > 0 ? (
+          <div className="chips">{countries.map((c) => <Opt key={c} k="country" v={c} label={c} />)}</div>
+        ) : (
+          <p className="muted small">Inga skivor har pressningsland ifyllt. Fyll i det under Om skivan på skivans sida.</p>
+        )}
       </div>
     </div>
   );

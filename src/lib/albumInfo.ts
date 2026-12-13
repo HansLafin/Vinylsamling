@@ -88,6 +88,38 @@ async function deezerCover(artist: string, title: string): Promise<string | null
   return hit?.cover_big ?? hit?.cover_xl ?? null;
 }
 
+/** Albumets genre, till exempel Pop eller Rock: iTunes (Sverige, sedan USA), annars Deezer. null om ingen vet. */
+export async function findGenre(artist: string, title: string): Promise<string | null> {
+  let answered = false;
+  for (const c of ['SE', 'US']) {
+    try {
+      const hit = await itunes(itunesFetch, artist, title, c);
+      answered = true;
+      const g = hit?.primaryGenreName?.trim();
+      if (g) return g;
+    } catch {}
+  }
+  try {
+    const t = cleanTitle(title);
+    const na = normalize(artist);
+    const nt = normalize(t);
+    const d = (await deezerPace(async () => new Response(JSON.stringify(await jsonp(`https://api.deezer.com/search/album?q=${encodeURIComponent(`${artist} ${t}`.replace(/['’`´]/g, ''))}&limit=10&output=jsonp`)))).then((r) => r.json())) as { data?: { id: number; title: string; artist?: { name?: string } }[] };
+    answered = true;
+    const hit = (d.data ?? []).find((x) => {
+      const a = normalize(x.artist?.name);
+      const tt = normalize(cleanTitle(x.title));
+      return (a === na || a.includes(na) || na.includes(a)) && (tt === nt || tt.startsWith(nt));
+    });
+    if (hit) {
+      const al = (await deezerPace(async () => new Response(JSON.stringify(await jsonp(`https://api.deezer.com/album/${hit.id}?output=jsonp`)))).then((r) => r.json())) as { genres?: { data?: { name: string }[] } };
+      const g = al.genres?.data?.[0]?.name?.trim();
+      if (g) return g;
+    }
+  } catch {}
+  if (!answered) throw new Error('ingen källa svarade');
+  return null;
+}
+
 /** Omslag: iTunes (Sverige, sedan USA), sedan Deezer, sist MusicBrainz + Cover Art Archive. */
 async function findCover(artist: string, title: string): Promise<Entry> {
   const out: Entry = { coverUrl: null, spotifyAlbumId: null, appleUrl: null, looked: true };

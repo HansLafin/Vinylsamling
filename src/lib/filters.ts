@@ -1,4 +1,5 @@
-import type { Condition, RecordView } from './types';
+import type { Condition, MyRating, RecordView } from './types';
+import { MY_RATING_LABEL } from './types';
 import { normalize } from './match';
 import { fuzzyMatch } from './fuzzy';
 import { CONDITION_LABEL, CONDITION_ORDER } from './selectors';
@@ -9,7 +10,7 @@ export const SORT_LABEL: Record<SortKey, string> = {
   year: 'År',
   value: 'Värde',
   condition: 'Skick',
-  country: 'Utgivningsland',
+  country: 'Pressningsland',
   added: 'Senast tillagd',
   mine: 'Mitt betyg',
 };
@@ -22,6 +23,8 @@ export interface Filters {
   value?: 'lt200' | '200to500' | 'gt500';
   added?: 7 | 30;
   pressing?: string;
+  rating?: MyRating | 'none';
+  genre?: string;
 }
 export type FilterKey = keyof Filters;
 
@@ -36,6 +39,8 @@ export function filterLabel(k: FilterKey, f: Filters): string {
     case 'value': return VALUE_LABEL[f.value!];
     case 'added': return `Senaste ${f.added} dagarna`;
     case 'pressing': return `Pressning: ${f.pressing}`;
+    case 'rating': return f.rating === 'none' ? 'Inget betyg' : MY_RATING_LABEL[f.rating!];
+    case 'genre': return f.genre!;
   }
 }
 
@@ -52,6 +57,8 @@ function passOne(v: RecordView, k: FilterKey, f: Filters, now: number): boolean 
       return f.value === 'lt200' ? n < 200 : f.value === '200to500' ? n >= 200 && n <= 500 : n > 500;
     }
     case 'added': return now - Date.parse(v.record.createdAt) <= f.added! * 864e5;
+    case 'rating': return f.rating === 'none' ? !v.record.myRating : v.record.myRating === f.rating;
+    case 'genre': return normalize(r.genre ?? '') === normalize(f.genre ?? '');
     case 'pressing': {
       const q = normalize(f.pressing);
       return [r.catalogNo, r.matrixA, r.matrixB, r.country, r.year, r.label, r.labelDesign, r.barcode]

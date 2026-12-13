@@ -117,7 +117,7 @@ export function ValueCard({ view }: { view: RecordView }) {
         }}
       >
         <input inputMode="decimal" placeholder={v ? 'Nytt värde i kr' : 'Skriv värde i kr'} value={own} onChange={(e) => setOwn(e.target.value)} aria-label="Eget värde i kronor" />
-        <button type="submit" className="btn btn-dark" disabled={!own.trim()}>
+        <button type="submit" className="btn btn-green">
           Spara
         </button>
       </form>

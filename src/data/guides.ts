@@ -28,6 +28,14 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    title: 'Filtrera samlingen och önskelistan',
+    paragraphs: [
+      'Tryck Filtrera i Äger eller Önskelista. Du kan välja Artist, Betyg, Skick, Genre och Pressningsland. Siffran visar hur många skivor som passar.',
+      'Valda filter syns som gröna knappar ovanför skivorna. Tryck på en för att ta bort den.',
+      'Genre hämtas automatiskt för dina skivor, en i taget medan appen är öppen. Du kan ändra genren under Om skivan på skivans sida. Pressningsland fyller du i där också.',
+    ],
+  },
+  {
     title: 'Skivans sida',
     paragraphs: [
       'Tryck på ett omslag för att öppna skivan. Överst finns omslaget, Mitt betyg och Lyssna på Spotify. Stäng följer med när du scrollar.',
