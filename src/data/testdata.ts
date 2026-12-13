@@ -91,5 +91,27 @@ export function createTestData(): AppData {
       { releaseId: 'rel-tonars', date: '2026-11-23', valueSek: 166, source: 'Testdata' },
     ],
     invites: [],
+    settings: {},
+  };
+}
+
+/**
+ * Hans skivor från specifikationens avsnitt 16, för engångslänken ?start=exempel.
+ * Bara hans egna skivor, utan påhittade värden eller vänner.
+ */
+export function hansStart(): AppData {
+  const t = createTestData();
+  const records = t.records.filter((r) => r.ownerId === 'hans').map((r) => ({ ...r, ownerId: 'me', createdAt: new Date().toISOString() }));
+  const ids = new Set(records.map((r) => r.releaseId));
+  return {
+    version: 2,
+    meId: 'me',
+    profiles: [{ ...t.profiles[0], id: 'me', favoriteRecordId: 'h-nebraska' }],
+    releases: t.releases.filter((r) => ids.has(r.id)).map((r) => ({ ...r, discogsReleaseId: null, discogsMasterId: null })),
+    records,
+    valuations: [],
+    priceHistory: [],
+    invites: [],
+    settings: {},
   };
 }

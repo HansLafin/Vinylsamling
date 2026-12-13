@@ -3,8 +3,8 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as LMap, Marker } from 'leaflet';
 import { useStore } from '@/lib/store';
-import { dbEnabled } from '@/lib/db';
-import { km, SWEDEN, townPos, type Shop } from '@/lib/shops';
+import { PREVIEW } from '@/lib/store';
+import { fetchShops, km, SWEDEN, townPos, type Shop } from '@/lib/shops';
 import { CloseButton, Info } from './ui';
 
 // Butiker: karta med skivbutiker från OpenStreetMap (Leaflet, ingen nyckel).
@@ -49,19 +49,18 @@ export function ButikerTab({ active }: { active: boolean }) {
       setFetchedAt(c.fetchedAt);
       return;
     }
-    if (!dbEnabled) {
+    if (PREVIEW) {
       setShops([]);
       setError('Kartan med butiker fungerar i den riktiga appen, inte i förhandsvisningen.');
       return;
     }
-    fetch('/api/butiker')
-      .then(async (r) => {
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error);
-        setShops(d.shops);
-        setFetchedAt(d.fetchedAt);
+    const at = new Date().toISOString();
+    fetchShops((u, i) => fetch(u, i))
+      .then((list) => {
+        setShops(list);
+        setFetchedAt(at);
         try {
-          localStorage.setItem(CACHE, JSON.stringify({ ...d, savedAt: new Date().toISOString() }));
+          localStorage.setItem(CACHE, JSON.stringify({ shops: list, fetchedAt: at, savedAt: at }));
         } catch {}
       })
       .catch((e) => {

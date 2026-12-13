@@ -112,4 +112,13 @@ export interface AppData {
   valuations: Valuation[];
   priceHistory: PricePoint[];
   invites: Invite[];
+  settings?: Settings;
+}
+
+/** Egna inställningar, sparade i telefonen. */
+export interface Settings {
+  /** Personlig Discogs-nyckel (Personal access token) för priser. Lämnar aldrig telefonen utom till Discogs. */
+  discogsToken?: string;
+  /** När den senaste säkerhetskopian gjordes. */
+  lastBackupAt?: string;
 }

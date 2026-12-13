@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { smsHref, wishlistText } from '../src/lib/share';
+import { listText, smsHref, wishlistText } from '../src/lib/share';
 import type { RecordView } from '../src/lib/types';
 
 const v = (artist: string, title: string, year: number | null, extra: Partial<RecordView['record']> = {}) =>
@@ -15,6 +15,10 @@ describe('önskelista via SMS', () => {
   it('namn på s får inget extra s', () => expect(wishlistText('Hans', [v('ABBA', 'Arrival', null)])).toMatch(/^Hans önskelista/));
   it('dolda och ägda skivor skickas aldrig', () => {
     expect(wishlistText('', [v('A', 'Dold', 1990, { hiddenFromFriends: true }), v('B', 'Ägd', 1990, { status: 'owned' })])).toBe('');
+  });
+  it('samlingen kan delas', () => {
+    const owned = [v('ABBA', 'Arrival', 1976, { status: 'owned' }), v('B', 'Önskad', 1990)];
+    expect(listText('Hans', owned, 'owned')).toBe('Hans vinylsamling (1 skiva):\n• ABBA – Arrival (1976)');
   });
   it('iPhone-länk', () => expect(smsHref('a b', true)).toBe('sms:&body=a%20b'));
 });

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Release } from '@/lib/types';
 import { useAlbumInfo } from '@/lib/albumInfo';
-import { dbEnabled } from '@/lib/db';
+import { PREVIEW } from '@/lib/store';
 import { CloseButton, Cover, Info } from './ui';
 
 // Spotifys officiella iFrame Embed API. Spelaren förladdas när skivan öppnas och
@@ -94,9 +94,10 @@ export function SpotifyPlayer({ release }: { release: Release }) {
     return () => clearTimeout(t);
   }, [open, playing]);
 
-  const albumUrl = spotifyAlbumId
-    ? `https://open.spotify.com/album/${spotifyAlbumId}`
-    : `https://open.spotify.com/search/${encodeURIComponent(`${release.artist} ${release.title}`)}`;
+  // Huvudknappen öppnar Spotify-appen direkt på albumet (hela låtar med Premium).
+  // Hittas inget album öppnas en sökning i Spotify-appen i stället, så knappen fungerar alltid.
+  const q = `${release.artist} ${release.title}`;
+  const appUrl = spotifyAlbumId ? `spotify:album:${spotifyAlbumId}` : `spotify:search:${encodeURIComponent(q)}`;
 
   const play = () => {
     setOpen(true);
@@ -116,14 +117,14 @@ export function SpotifyPlayer({ release }: { release: Release }) {
     setStatus(null);
   };
 
-  const notFound = dbEnabled && done && !spotifyAlbumId;
+  const notFound = !PREVIEW && done && !spotifyAlbumId;
   const canPlay = !!spotifyAlbumId && !failed;
 
   return (
     <section className="card">
       <h2>
         Lyssna på Spotify{' '}
-        <Info text="Är du inte inloggad på Spotify i webbläsaren spelar Spotify bara 30 sekunder per låt. Logga in på open.spotify.com en gång i Safari för hela låtar. Öppna i Spotify fungerar alltid." />
+        <Info text="Spela i Spotify öppnar Spotify-appen på albumet, med hela låtar. Provlyssna spelar här i appen, men utan inloggning på Spotify i Safari bara 30 sekunder per låt." />
       </h2>
       {open && (
         <div className={'player' + (playing ? ' playing' : '')}>
@@ -146,17 +147,20 @@ export function SpotifyPlayer({ release }: { release: Release }) {
       <div className={'embed-host' + (open ? ' show' : '')} ref={host} />
       {!open && (
         <div className="row-btns">
-          <button type="button" className="btn btn-green" disabled={!canPlay} onClick={play}>
+          <a className="btn btn-green" href={appUrl}>
             ▶ Spela i Spotify
-          </button>
-          <a className="btn btn-green" href={albumUrl} target="_blank" rel="noreferrer">
-            Öppna i Spotify
           </a>
+          {canPlay && (
+            <button type="button" className="btn btn-dark" onClick={play}>
+              Provlyssna här
+            </button>
+          )}
         </div>
       )}
-      {!dbEnabled && <p className="muted small">Spelaren fungerar i den riktiga appen, inte i förhandsvisningen.</p>}
-      {notFound && <p className="muted small">Albumet hittades inte på Spotify.</p>}
-      {failed && <p className="muted small">Spotify-spelaren kunde inte laddas. Öppna i Spotify fungerar.</p>}
+      {PREVIEW && <p className="muted small">Spelaren fungerar i den riktiga appen, inte i förhandsvisningen.</p>}
+      {!PREVIEW && !done && <p className="muted small">Letar efter albumet på Spotify …</p>}
+      {notFound && <p className="muted small">Albumet hittades inte direkt. Knappen söker efter det i Spotify-appen.</p>}
+      {failed && <p className="muted small">Provlyssningen kunde inte laddas. Spela i Spotify fungerar ändå.</p>}
     </section>
   );
 }

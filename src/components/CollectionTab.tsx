@@ -1,8 +1,8 @@
 'use client';
-import { shareWishlist, wishlistText } from '@/lib/share';
+import { listText, shareWishlist } from '@/lib/share';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { CONDITION_LABEL, CONDITION_ORDER, formatSek, friendsWith, isNewForMe, visibleRecords } from '@/lib/selectors';
+import { CONDITION_LABEL, CONDITION_ORDER, formatSek, visibleRecords } from '@/lib/selectors';
 import { activeKeys, applyFilters, countFor, filterLabel, searchList, sortList, SORT_LABEL, VALUE_LABEL, type FilterKey, type Filters, type SortKey } from '@/lib/filters';
 import type { Profile, RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Info, Segmented } from './ui';
@@ -11,22 +11,14 @@ import { useStack } from './stack';
 import { useAppUi } from './appui';
 
 export function ProfileRow() {
-  const { data, me } = useStore();
+  const { me } = useStore();
   const { push } = useStack();
-  const friends = data.profiles.filter((p) => p.id !== me.id);
-  const hasNew = (p: Profile) => data.records.some((r) => r.ownerId === p.id && !r.hiddenFromFriends && isNewForMe(p, r));
   return (
-    <div className="profile-row" role="list" aria-label="Profiler">
+    <div className="profile-row" role="list" aria-label="Profil">
       <button type="button" role="listitem" className="prof press" onClick={() => push({ kind: 'profile' })}>
         <Avatar profile={me} size={46} ring />
-        <span>Jag</span>
+        <span>{me.name.trim() || 'Min profil'}</span>
       </button>
-      {friends.map((p) => (
-        <button key={p.id} type="button" role="listitem" className="prof press" onClick={() => push({ kind: 'friend', friendId: p.id })}>
-          <Avatar profile={p} size={46} dot={hasNew(p)} />
-          <span>{p.name}</span>
-        </button>
-      ))}
     </div>
   );
 }
@@ -60,7 +52,7 @@ export function CollectionTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justAdded]);
 
-  const shareText = useMemo(() => (seg === 'wanted' ? wishlistText(me.name, base) : ''), [seg, me.name, base]);
+  const shareText = useMemo(() => listText(me.name, base, seg), [seg, me.name, base]);
   const keys = activeKeys(filters);
   const removeFilter = (k: FilterKey) => setFilters((f) => ({ ...f, [k]: undefined }));
   const open = (v: RecordView) => push({ kind: 'record', recordId: v.record.id });
@@ -68,12 +60,12 @@ export function CollectionTab() {
   const items = shown.map((view) => ({
     view,
     isNew: view.record.id === newId,
-    friends: seg === 'wanted' ? friendsWith(data, me.id, view).map((m) => data.profiles.find((p) => p.id === m.view.record.ownerId)!) : undefined,
   }));
 
   return (
     <div className="page">
       <ProfileRow />
+      {data.records.length === 0 && <Welcome />}
       <Segmented
         label="Samlingen"
         value={seg}
@@ -125,12 +117,12 @@ export function CollectionTab() {
         <span>
           {shown.length} {shown.length === 1 ? 'skiva' : 'skivor'}
         </span>
-        {seg === 'owned' ? (
-          <button type="button" className="link" onClick={() => setSheet('total')}>
-            Totalt värde
-          </button>
-        ) : (
-          <span className="share-ctl">
+        <span className="share-ctl">
+          {seg === 'owned' && (
+            <button type="button" className="link" onClick={() => setSheet('total')}>
+              Totalt värde
+            </button>
+          )}
             <button
               type="button"
               className="btn btn-green btn-sm"
@@ -139,9 +131,8 @@ export function CollectionTab() {
             >
               Dela via SMS
             </button>
-            <Info text="Skickar artist, titel och år för hela önskelistan, inte bara det som syns just nu. Värden, anteckningar, foton och skivor du dolt för vänner skickas aldrig." />
+            <Info text={`Skickar artist, titel och år för ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}, inte bara det som syns just nu. Värden och anteckningar skickas aldrig.`} />
           </span>
-        )}
       </div>
 
       <Gallery items={items} onOpen={open} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
@@ -220,17 +211,11 @@ function FilterSheet({ list, filters, onPick, onClose }: { list: RecordView[]; f
 }
 
 function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: RecordView) => void }) {
-  const { data, me, mode } = useStore();
-  const [updating, setUpdating] = useState(false);
+  const { data, me } = useStore();
   const owned = visibleRecords(data, me.id, me.id, 'owned');
   const valued = owned.filter((v) => v.valuation);
   const total = valued.reduce((s, v) => s + v.valuation!.valueSek, 0);
   const top = [...valued].sort((a, b) => b.valuation!.valueSek - a.valuation!.valueSek)[0];
-  useEffect(() => {
-    if (!updating) return;
-    const t = setTimeout(() => setUpdating(false), 2500);
-    return () => clearTimeout(t);
-  }, [updating]);
   return (
     <div className="sheet-bg" onClick={onClose}>
       <div className="sheet" role="dialog" aria-label="Totalt värde" onClick={(e) => e.stopPropagation()}>
@@ -240,18 +225,46 @@ function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: Reco
         </div>
         <p className="big-value">
           {formatSek(total)}
-          <Info text={`Summan av marknadsvärdet för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte.${mode === 'preview' ? ' I förhandsvisningen är värdena testdata.' : ''}`} />
+          <Info text={`Summan av dina värden för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte.`} />
         </p>
         {top && (
           <button type="button" className="row-link" onClick={() => onOpen(top)}>
             Dyraste skivan: {top.release.artist} – {top.release.title}
           </button>
         )}
-        {updating && <p className="status-box">Uppdaterar värdet — återkommer om en stund.</p>}
-        <button type="button" className="btn btn-green wide" disabled={updating} onClick={() => setUpdating(true)}>
-          Uppdatera värdet
-        </button>
+        <p className="muted small">Värdet sätter du på varje skiva under Värde &amp; pris, själv eller med Discogs prisförslag.</p>
       </div>
     </div>
+  );
+}
+
+/** Visas när samlingen är tom: första steget, och engångsflytten av Hans skivor. */
+function Welcome() {
+  const { me, dispatch } = useStore();
+  const { setTab } = useAppUi();
+  return (
+    <section className="card welcome">
+      <h2>Välkommen till MyVinylWorld!</h2>
+      <p className="muted">Allt sparas bara i den här telefonen. Börja med att skriva ditt namn och lägga till dina skivor.</p>
+      <label className="erow">
+        <span className="flabel">Ditt namn</span>
+        <input value={me.name} placeholder="Ditt namn" onChange={(e) => dispatch({ type: 'updateProfile', patch: { name: e.target.value } })} />
+      </label>
+      <div className="row-btns">
+        <button type="button" className="btn btn-green" onClick={() => setTab('fota')}>
+          Lägg till skiva
+        </button>
+        <button type="button" className="btn btn-green" onClick={() => setTab('sok')}>
+          Sök album
+        </button>
+      </div>
+      <button
+        type="button"
+        className="textlink"
+        onClick={() => import('@/data/testdata').then(({ hansStart }) => dispatch({ type: 'restore', data: hansStart() }))}
+      >
+        Hans: hämta dina 9 skivor från förra versionen
+      </button>
+    </section>
   );
 }

@@ -7,6 +7,7 @@ import type { Condition, EditableField, RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Confirm, Cover, Info } from './ui';
 import { useStack } from './stack';
 import { SpotifyPlayer } from './SpotifyPlayer';
+import { ValueCard } from './ValueCard';
 
 export const FIELDS: { key: EditableField; label: string; help: string; numeric?: boolean }[] = [
   { key: 'artist', label: 'Artist', help: 'Artisten eller gruppen.' },
@@ -130,9 +131,8 @@ export function RecordDetail({ recordId }: { recordId: string }) {
 
   const rec = data.records.find((r) => r.id === recordId);
   if (!rec) return null;
-  const isMine = rec.ownerId === me.id;
-  // Vännens skiva läses alltid genom samma regler som databasen ska ha.
-  const view = visibleRecords(data, me.id, rec.ownerId).find((v) => v.record.id === recordId);
+  const isMine = true;
+  const view = visibleRecords(data, me.id, me.id).find((v) => v.record.id === recordId);
   if (!view) {
     return (
       <div className="page">
@@ -141,12 +141,7 @@ export function RecordDetail({ recordId }: { recordId: string }) {
       </div>
     );
   }
-  const owner = profileById(data, rec.ownerId)!;
   const r = view.release;
-  const atFriends = isMine ? friendsWith(data, me.id, view) : [];
-  const myCopy = !isMine ? visibleRecords(data, me.id, me.id).find((v) => matchReleases(v.release, r)) : undefined;
-  const iHaveIt = myCopy && myCopy.record.status === 'owned';
-  const alreadyWanted = !isMine && visibleRecords(data, me.id, me.id, 'wanted').some((v) => v.record.releaseId === rec.releaseId);
 
   return (
     <div className="page detail">
@@ -158,35 +153,15 @@ export function RecordDetail({ recordId }: { recordId: string }) {
         <div>
           <h1>{r.title}</h1>
           <p className="artist">{r.artist}</p>
-          {!isMine && (
-            <p className="owner">
-              <Avatar profile={owner} size={20} /> {owner.name}s skiva
-            </p>
-          )}
           {isMine && rec.status === 'wanted' && <p className="pill">Önskelista</p>}
-          {isMine && rec.hiddenFromFriends && <p className="pill dim">Dold för vänner</p>}
         </div>
       </header>
 
-      {!isMine && (
+      {rec.status === 'wanted' && (
         <div className="row-btns">
-          {myCopy ? (
-            <button type="button" className="btn btn-green" onClick={() => push({ kind: 'record', recordId: myCopy.record.id })}>
-              {iHaveIt ? 'Öppna min skiva' : 'Öppna i min önskelista'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-green"
-              disabled={alreadyWanted || added}
-              onClick={() => {
-                dispatch({ type: 'addWantedFrom', id: uid(), releaseId: rec.releaseId });
-                setAdded(true);
-              }}
-            >
-              {added || alreadyWanted ? 'Finns i din önskelista' : 'Lägg till i min önskelista'}
-            </button>
-          )}
+          <button type="button" className="btn btn-green" onClick={() => dispatch({ type: 'moveRecord', id: rec.id, status: 'owned' })}>
+            Jag har köpt den
+          </button>
         </div>
       )}
 
@@ -203,94 +178,12 @@ export function RecordDetail({ recordId }: { recordId: string }) {
             onSave={(v) => dispatch({ type: 'updateRecord', id: rec.id, fields: { [f.key]: v } })}
           />
         ))}
-        {(isMine || owner.privacy.shareCondition) && <ConditionRows key={rec.condition + rec.conditionNote} view={view} editable={isMine} />}
-        {myCopy && !isMine && (() => {
-          const lvl = matchReleases(myCopy.release, r);
-          return (
-            <div className="frow">
-              <span className="flabel">Jämfört med din</span>
-              <span className="fval">
-                <span className={'tag ' + (lvl === 'same_pressing' ? 'tag-same' : 'tag-other')}>{lvl === 'same_pressing' ? 'Samma pressning' : 'Annan pressning'}</span>
-                {lvl !== 'same_pressing' && (
-                  <span className="diff">
-                    {me.name}: {pressingLabel(myCopy.release)} · {owner.name}: {pressingLabel(r)}
-                  </span>
-                )}
-              </span>
-            </div>
-          );
-        })()}
+        {<ConditionRows key={rec.condition + rec.conditionNote} view={view} editable={isMine} />}
       </section>
-
-      {atFriends.length > 0 && (
-        <section className="card">
-          <h2>Hos vänner</h2>
-          {atFriends.map((m) => {
-            const p = profileById(data, m.view.record.ownerId)!;
-            return (
-              <button key={m.view.record.id} type="button" className="friend-hit press" onClick={() => push({ kind: 'record', recordId: m.view.record.id })}>
-                <Avatar profile={p} size={28} />
-                <span>{p.name}</span>
-                <span className={'tag ' + (m.level === 'same_pressing' ? 'tag-same' : 'tag-other')}>{m.level === 'same_pressing' ? 'Samma pressning' : 'Annan pressning'}</span>
-                {m.level !== 'same_pressing' && <span className="diff">{pressingLabel(m.view.release)}</span>}
-              </button>
-            );
-          })}
-        </section>
-      )}
 
       <SpotifyPlayer release={r} />
 
-      {(isMine || owner.privacy.shareValues) && (
-        <section className="card">
-          <h2>Värde &amp; pris</h2>
-          {view.valuation ? (
-            <>
-              <div className="frow">
-                <span className="flabel">
-                  Medianpris över tid <Info text={`${view.valuation.basis} Period: ${view.valuation.period}.`} />
-                </span>
-                <span className="fval strong">
-                  {formatSek(view.valuation.valueSek)}
-                  {view.valuation.preliminary && <span className="pill">Preliminärt</span>}
-                </span>
-              </div>
-              <div className="frow sub">
-                <span className="flabel">Period</span>
-                <span className="fval">{view.valuation.period}</span>
-              </div>
-              <div className="frow">
-                <span className="flabel">
-                  Prishistorik{' '}
-                  <Info
-                    text={
-                      view.history.length
-                        ? `Historiken täcker ${formatDate(view.history[0].date)} till ${formatDate(view.history[view.history.length - 1].date)}. Ett helt år bakåt går oftast inte att få fram, eftersom Discogs inte ger datum och få sålda priser finns. Historiken byggs på framåt vid varje uppdatering.`
-                        : 'Ingen historik ännu. Den byggs på framåt vid varje värdeuppdatering. Ett år bakåt går oftast inte att få fram.'
-                    }
-                  />
-                </span>
-                <span className="fval">{view.history.length ? '' : 'Saknas'}</span>
-              </div>
-              {view.history.length > 0 && (
-                <ul className="history">
-                  {view.history.map((p) => (
-                    <li key={p.date}>
-                      <span>{formatDate(p.date)}</span>
-                      <span>{formatSek(p.valueSek)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          ) : (
-            <div className="frow">
-              <span className="flabel">Medianpris över tid</span>
-              <span className="fval missing">Saknas</span>
-            </div>
-          )}
-        </section>
-      )}
+      <ValueCard view={view} />
 
       <section className="card">
         <h2>Övrigt</h2>
@@ -349,7 +242,6 @@ export function EditRecord({ recordId }: { recordId: string }) {
   );
   const [cond, setCond] = useState<Condition>(view?.record.condition ?? 'inte_bedomt');
   const [note, setNote] = useState(view?.record.conditionNote ?? '');
-  const [hidden, setHidden] = useState(view?.record.hiddenFromFriends ?? false);
   if (!view) return null;
 
   const save = () => {
@@ -359,7 +251,7 @@ export function EditRecord({ recordId }: { recordId: string }) {
         return [f.key, t === '' ? null : f.numeric ? Number(t) || null : t];
       }),
     );
-    dispatch({ type: 'updateRecord', id: recordId, fields, condition: cond, conditionNote: note.trim(), hiddenFromFriends: hidden });
+    dispatch({ type: 'updateRecord', id: recordId, fields, condition: cond, conditionNote: note.trim() });
     pop();
   };
 
@@ -398,14 +290,6 @@ export function EditRecord({ recordId }: { recordId: string }) {
           <span className="flabel">Kommentar om skicket</span>
           <input value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <div className="erow">
-          <span className="flabel">
-            Dölj för vänner <Info text="Skivan syns då inte på din sida för vänner, och inte i deras jämförelser." />
-          </span>
-          <button type="button" className={'toggle' + (hidden ? ' on' : '')} role="switch" aria-checked={hidden} onClick={() => setHidden(!hidden)}>
-            {hidden ? 'Dold' : 'Synlig'}
-          </button>
-        </div>
         <div className="row-btns end">
           <button type="button" className="btn btn-green btn-close" onClick={pop}>
             ✕ Stäng

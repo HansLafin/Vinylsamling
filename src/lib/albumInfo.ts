@@ -1,20 +1,24 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { normalize } from './match';
-import { dbEnabled } from './db';
-import { spotifyIdFromUrl } from './albumLookup';
+import { PREVIEW } from './store';
+import { coverArtArchive, itunes, mbReleaseGroup, musicbrainzSpotify, spotifyIdFromUrl } from './albumLookup';
 
-// Omslag och Spotify-album per album (artist + titel), hämtat från /api/album.
-// Sparas i webbläsaren så att varje album bara slås upp en gång per telefon.
+// Omslag och Spotify-album per album (artist + titel). Telefonen frågar själv
+// iTunes, Odesli och MusicBrainz, eftersom appen inte har någon egen server.
+// Det som hittas sparas i telefonen, så att varje album bara slås upp en gång.
 export interface AlbumInfo {
   coverUrl: string | null;
   spotifyAlbumId: string | null;
 }
+interface Entry extends AlbumInfo {
+  appleUrl?: string | null;
+  /** iTunes och MusicBrainz har redan frågats. */
+  looked?: boolean;
+}
 
-// v2: v1 kunde innehålla fel omslag (samma bild för alla album) och tas bort.
-const KEY = 'vinylsamling.album.v2';
-const mem = new Map<string, AlbumInfo>();
-const waiting = new Map<string, Promise<AlbumInfo>>();
+const KEY = 'myvinylworld.album.v3';
+const mem = new Map<string, Entry>();
 let loaded = false;
 
 function loadCache() {
@@ -22,76 +26,80 @@ function loadCache() {
   loaded = true;
   try {
     localStorage.removeItem('vinylsamling.album.v1');
+    localStorage.removeItem('vinylsamling.album.v2');
     const raw = localStorage.getItem(KEY);
     if (raw)
-      for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, AlbumInfo>))
-        if (v && v.coverUrl && v.spotifyAlbumId) mem.set(k, v);
+      for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, Entry>))
+        if (v && (v.coverUrl || v.spotifyAlbumId)) mem.set(k, { ...v, looked: true });
   } catch {}
 }
 function saveCache() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(mem)));
+    const keep: Record<string, Entry> = {};
+    for (const [k, v] of mem)
+      if (v.coverUrl || v.spotifyAlbumId) keep[k] = { coverUrl: v.coverUrl, spotifyAlbumId: v.spotifyAlbumId, appleUrl: v.appleUrl ?? null };
+    localStorage.setItem(KEY, JSON.stringify(keep));
   } catch {}
 }
 
-// Högst två uppslag åt gången, så att källorna inte överbelastas.
-let active = 0;
-const queue: (() => void)[] = [];
-function slot<T>(fn: () => Promise<T>): Promise<T> {
+const keyFor = (artist: string, title: string) => normalize(artist) + '|' + normalize(title);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// En fråga åt gången per tjänst, med paus emellan, så att ingen tjänst överbelastas.
+function pacer(gapMs: number) {
+  let chain: Promise<unknown> = Promise.resolve();
+  let last = 0;
+  return <T>(fn: () => Promise<T>): Promise<T> => {
+    const p = chain.then(async () => {
+      const wait = last + gapMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      last = Date.now();
+      return fn();
+    });
+    chain = p.catch(() => {});
+    return p;
+  };
+}
+const itunesPace = pacer(3200); // iTunes tillåter ungefär 20 frågor i minuten
+const odesliPace = pacer(6500); // Odesli ungefär 10 i minuten
+const mbPace = pacer(1100); // MusicBrainz högst en i sekunden
+
+// iTunes svarar webbläsare via JSONP (en skript-tagg med en callback).
+let jsonpN = 0;
+function jsonp(url: string): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const run = () => {
-      active++;
-      fn().then(resolve, reject).finally(() => {
-        active--;
-        queue.shift()?.();
-      });
+    const name = `__mvwItunes${++jsonpN}`;
+    const s = document.createElement('script');
+    const w = window as unknown as Record<string, unknown>;
+    const done = () => {
+      clearTimeout(timer);
+      delete w[name];
+      s.remove();
     };
-    if (active < 2) run();
-    else queue.push(run);
+    const timer = setTimeout(() => {
+      done();
+      reject(new Error('iTunes svarade inte'));
+    }, 15000);
+    w[name] = (d: unknown) => {
+      done();
+      resolve(d);
+    };
+    s.onerror = () => {
+      done();
+      reject(new Error('iTunes svarade inte'));
+    };
+    s.src = `${url}&callback=${name}`;
+    document.head.appendChild(s);
   });
 }
+const itunesFetch = (url: string) =>
+  itunesPace(async () => new Response(JSON.stringify(await jsonp(url)), { headers: { 'Content-Type': 'application/json' } }));
+const mbFetch = (url: string, init?: RequestInit) => mbPace(() => fetch(url, init));
 
-const keyFor = (artist: string, title: string) => normalize(artist) + '|' + normalize(title);
-
-// Svar utan Spotify sparas bara under den här sessionen, så att de prövas igen nästa gång.
-const session = new Map<string, AlbumInfo & { appleUrl: string | null }>();
-const asking = new Map<string, Promise<AlbumInfo>>();
-
-function remember(k: string, info: AlbumInfo) {
-  if (info.coverUrl && info.spotifyAlbumId) {
-    mem.set(k, info);
-    saveCache();
-  }
-}
-
-function fromServer(k: string, artist: string, title: string) {
-  let p = waiting.get(k);
-  if (!p) {
-    p = slot(async () => {
-      const r = await fetch(`/api/album?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
-      if (!r.ok) throw new Error('uppslag misslyckades');
-      const d = (await r.json()) as Partial<AlbumInfo> & { appleUrl?: string | null };
-      const info = { coverUrl: d.coverUrl ?? null, spotifyAlbumId: d.spotifyAlbumId ?? null, appleUrl: d.appleUrl ?? null };
-      session.set(k, info);
-      remember(k, info);
-      return info;
-    });
-    waiting.set(k, p);
-    p.catch(() => waiting.delete(k));
-  }
-  return p as Promise<AlbumInfo & { appleUrl: string | null }>;
-}
-
-// Odesli (song.link) svarar inte alltid servern, men gärna telefonen. Därför frågar
-// telefonen själv, bara när en skiva öppnas och bara en gång per album och session.
-let lastOdesli = 0;
 let odesliStopped = false;
-async function spotifyFromPhone(appleUrl: string): Promise<string | null> {
+async function spotifyFromOdesli(appleUrl: string): Promise<string | null> {
   if (odesliStopped) return null;
-  const wait = lastOdesli + 6500 - Date.now(); // högst ungefär 10 frågor i minuten
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  lastOdesli = Date.now();
-  const r = await fetch(`https://api.song.link/v1-alpha.1/links?url=${encodeURIComponent(appleUrl)}&userCountry=SE`);
+  const r = await odesliPace(() => fetch(`https://api.song.link/v1-alpha.1/links?url=${encodeURIComponent(appleUrl)}&userCountry=SE`));
   if (r.status === 429) {
     odesliStopped = true; // 429 betyder stopp, inte nya försök
     return null;
@@ -101,30 +109,72 @@ async function spotifyFromPhone(appleUrl: string): Promise<string | null> {
   return spotifyIdFromUrl(d.linksByPlatform?.spotify?.url);
 }
 
+/** Omslag: iTunes (Sverige, sedan USA), annars MusicBrainz + Cover Art Archive. */
+async function findCover(artist: string, title: string): Promise<Entry> {
+  const out: Entry = { coverUrl: null, spotifyAlbumId: null, appleUrl: null, looked: true };
+  try {
+    const hit = (await itunes(itunesFetch, artist, title, 'SE')) ?? (await itunes(itunesFetch, artist, title, 'US'));
+    if (hit?.artworkUrl100) out.coverUrl = hit.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.');
+    out.appleUrl = hit?.collectionViewUrl ?? null;
+  } catch {}
+  if (!out.coverUrl) {
+    try {
+      const group = await mbReleaseGroup(mbFetch, artist, title);
+      if (group) out.coverUrl = await coverArtArchive(mbFetch, group);
+    } catch {}
+  }
+  return out;
+}
+
+/** Spotify: Odesli med Apple-länken, annars MusicBrainz-länkar. Bara när en skiva öppnas. */
+async function findSpotify(artist: string, title: string, appleUrl: string | null | undefined): Promise<string | null> {
+  try {
+    if (appleUrl) {
+      const id = await spotifyFromOdesli(appleUrl);
+      if (id) return id;
+    }
+    const group = await mbReleaseGroup(mbFetch, artist, title);
+    if (group) return await musicbrainzSpotify(mbFetch, group);
+  } catch {}
+  return null;
+}
+
+const coverJobs = new Map<string, Promise<Entry>>();
+const spotifyJobs = new Map<string, Promise<Entry>>();
+
 export function getAlbumInfo(artist: string, title: string, wantSpotify = false): Promise<AlbumInfo> {
   loadCache();
   const k = keyFor(artist, title);
+  if (PREVIEW) return Promise.resolve({ coverUrl: null, spotifyAlbumId: null });
   const hit = mem.get(k);
-  if (hit) return Promise.resolve(hit);
-  if (!dbEnabled) return Promise.resolve({ coverUrl: null, spotifyAlbumId: null });
-  const base = session.has(k) ? Promise.resolve(session.get(k)!) : fromServer(k, artist, title);
-  if (!wantSpotify) return base;
-  let p = asking.get(k);
-  if (!p) {
-    p = base.then(async (info) => {
-      if (info.spotifyAlbumId || !info.appleUrl) return info;
-      let id: string | null = null;
-      try {
-        id = await spotifyFromPhone(info.appleUrl);
-      } catch {}
-      const next = { ...info, spotifyAlbumId: id };
-      session.set(k, next);
-      remember(k, next);
+  if (hit && (hit.looked || hit.coverUrl) && (!wantSpotify || hit.spotifyAlbumId)) return Promise.resolve(hit);
+
+  let base = coverJobs.get(k);
+  if (!base) {
+    base = hit?.looked ? Promise.resolve(hit) : findCover(artist, title).then((e) => {
+      const cur = mem.get(k);
+      const next = { ...e, spotifyAlbumId: cur?.spotifyAlbumId ?? null, coverUrl: e.coverUrl ?? cur?.coverUrl ?? null };
+      mem.set(k, next);
+      saveCache();
       return next;
     });
-    asking.set(k, p);
+    coverJobs.set(k, base);
   }
-  return p;
+  if (!wantSpotify) return base;
+
+  let sp = spotifyJobs.get(k);
+  if (!sp) {
+    sp = base.then(async (e) => {
+      if (e.spotifyAlbumId) return e;
+      const id = await findSpotify(artist, title, e.appleUrl);
+      const next = { ...(mem.get(k) ?? e), spotifyAlbumId: id };
+      mem.set(k, next);
+      saveCache();
+      return next;
+    });
+    spotifyJobs.set(k, sp);
+  }
+  return sp;
 }
 
 export function useAlbumInfo(
@@ -135,19 +185,21 @@ export function useAlbumInfo(
 ) {
   const [info, setInfo] = useState<AlbumInfo | null>(() => {
     loadCache();
-    return mem.get(keyFor(artist, title)) ?? null;
+    const e = mem.get(keyFor(artist, title));
+    return e && (!wantSpotify || e.spotifyAlbumId) ? e : null;
   });
+  const need = wantSpotify ? !known?.spotifyAlbumId : !known?.coverUrl;
   useEffect(() => {
-    if (known?.coverUrl && known?.spotifyAlbumId) return;
+    if (!need) return;
     let live = true;
-    getAlbumInfo(artist, title, wantSpotify).then((i) => live && setInfo(i), () => {});
+    getAlbumInfo(artist, title, wantSpotify).then((i) => live && setInfo(i), () => live && setInfo({ coverUrl: null, spotifyAlbumId: null }));
     return () => {
       live = false;
     };
-  }, [artist, title, known?.coverUrl, known?.spotifyAlbumId, wantSpotify]);
+  }, [artist, title, need, wantSpotify]);
   return {
     coverUrl: known?.coverUrl || info?.coverUrl || null,
     spotifyAlbumId: known?.spotifyAlbumId || info?.spotifyAlbumId || null,
-    done: !!info || !!(known?.coverUrl && known?.spotifyAlbumId),
+    done: !need || !!info,
   };
 }

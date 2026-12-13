@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
-import { dbEnabled } from '@/lib/db';
-import type { BestAlbum, SearchAlbum, SearchArtist } from '@/lib/mbSearch';
+import { PREVIEW } from '@/lib/store';
+import { bestAlbums, Busy, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
 import type { Profile } from '@/lib/types';
 import { Avatar, CloseButton, Cover, Info } from './ui';
 import { useAppUi } from './appui';
 import { genitive } from '@/lib/text';
 
-// Sök: fritext mot MusicBrainz (öppen musikdatabas) via /api/sok, artistens bästa
+// Sök: fritext mot MusicBrainz (öppen musikdatabas) direkt från telefonen, artistens bästa
 // album enligt MusicBrainz-betyg, och sökländer till Tradera, Blocket och Discogs.
 
 type Result = { artists: SearchArtist[]; albums: SearchAlbum[] };
@@ -65,18 +65,16 @@ export function SokTab() {
     return m;
   }, [data, me.id]);
 
-  const run = async (url: string, onOk: (d: unknown) => void) => {
+  const run = async (job: () => Promise<unknown>, onOk: (d: unknown) => void) => {
     const n = ++seq.current;
     setLoading(true);
     setError(null);
     try {
-      const r = await fetch(url);
-      const d = await r.json();
+      const d = await job();
+      if (n === seq.current) onOk(d);
+    } catch (e) {
       if (n !== seq.current) return;
-      if (!r.ok) setError(d.error ?? 'Sökningen fungerade inte just nu.');
-      else onOk(d);
-    } catch {
-      if (n === seq.current) setError('Ingen kontakt med internet just nu.');
+      setError(e instanceof Busy ? 'Musikdatabasen är upptagen just nu. Försök igen om en minut.' : 'Sökningen fungerade inte just nu. Kontrollera internet och försök igen.');
     } finally {
       if (n === seq.current) setLoading(false);
     }
@@ -92,11 +90,11 @@ export function SokTab() {
       setError(null);
       return;
     }
-    if (!dbEnabled) {
+    if (PREVIEW) {
       setError('Sökningen fungerar i den riktiga appen, inte i förhandsvisningen.');
       return;
     }
-    const h = setTimeout(() => run(`/api/sok?q=${encodeURIComponent(t)}`, (d) => setRes(d as Result)), 700);
+    const h = setTimeout(() => run(() => searchAll((u, i) => fetch(u, i), t), (d) => setRes(d as Result)), 700);
     return () => clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
@@ -110,7 +108,7 @@ export function SokTab() {
   const showBest = (a: SearchArtist) => {
     setBest({ artist: a.name, albums: [] });
     setOpen(null);
-    run(`/api/sok?artist=${a.mbid}`, (d) => setBest(d as Best));
+    run(() => bestAlbums((u, i) => fetch(u, i), a.mbid), (d) => setBest(d as Best));
   };
 
   const add = (al: SearchAlbum, status: 'owned' | 'wanted') => {
