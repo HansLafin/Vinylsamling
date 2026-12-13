@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 // Varje flik har en egen stapel av öppnade vyer. Stäng tar bort den översta och
 // visar vyn under, som ligger kvar orörd (scroll, filter och sök kvar).
 export type View =
-  | { kind: 'record'; recordId: string }
+  | { kind: 'record'; recordId: string; play?: boolean }
   | { kind: 'edit'; recordId: string }
   | { kind: 'profile' }
   | { kind: 'import' };

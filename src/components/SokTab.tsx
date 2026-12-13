@@ -5,7 +5,7 @@ import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
 import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
-import { deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
+import { albumPrice, type AlbumPrice, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
 import { DiscogsError } from '@/lib/discogs';
 import { SpotifyPlayer } from './SpotifyPlayer';
 import type { Profile } from '@/lib/types';
@@ -49,8 +49,59 @@ export function shopLinks(artist: string, title: string) {
     { label: 'Tradera', href: `https://www.tradera.com/search?q=${q}%20vinyl` },
     { label: 'Blocket', href: `https://www.blocket.se/recommerce/forsale/search?q=${q}%20vinyl` },
     { label: 'Discogs', href: `https://www.discogs.com/search/?q=${q}&type=all&format_exact=Vinyl` },
-    { label: 'Spotify', href: `https://open.spotify.com/search/${q}` },
+    { label: 'eBay', href: `https://www.ebay.com/sch/i.html?_nkw=${q}%20vinyl%20lp` },
   ];
+}
+
+/** Var finns skivan, och till vilket pris? Bara Discogs-priset hämtas automatiskt (med din nyckel). */
+function PriceBox({ artist, title, token }: { artist: string; title: string; token?: string | null }) {
+  const [p, setP] = useState<AlbumPrice | 'loading' | 'error' | null>(null);
+  useEffect(() => {
+    if (!token || PREVIEW) return;
+    let live = true;
+    setP('loading');
+    albumPrice(fetch, token, artist, title).then((x) => live && setP(x), () => live && setP('error'));
+    return () => {
+      live = false;
+    };
+  }, [artist, title, token]);
+  const links = shopLinks(artist, title);
+  return (
+    <div className="pricebox">
+      <p className="pricebox-head">
+        <b>Köp den</b>{' '}
+        <Info text="Bara Discogs-priset hämtas automatiskt, med din egen Discogs-nyckel. Det är lägsta priset bland de vanligaste vinylutgåvorna just nu, plus frakt. Tradera, Blocket och eBay har ingen öppen tjänst för appen, så de knapparna öppnar deras egen sökning på skivan." />
+      </p>
+      <div className="price-line">
+        <span>Discogs</span>
+        <span className="vprice">
+          {!token
+            ? 'Lägg in Discogs-nyckeln under Min profil för pris'
+            : p === 'loading'
+              ? 'Hämtar pris …'
+              : p === 'error' || !p
+                ? 'Pris kunde inte hämtas'
+                : p.lowest
+                  ? `Från ${Math.round(p.lowest.value)} ${p.lowest.currency === 'SEK' ? 'kr' : p.lowest.currency} · ${p.forSale} till salu`
+                  : 'Ingen till salu just nu'}
+        </span>
+      </div>
+      <div className="shop-btns">
+        {links.map((l) => (
+          <a key={l.label} className="btn btn-dark btn-sm" href={l.href} target="_blank" rel="noreferrer">
+            Visa på {l.label} ↗
+          </a>
+        ))}
+      </div>
+      {token && (
+        <p className="muted small">
+          <a href="https://www.discogs.com" target="_blank" rel="noreferrer">
+            Data provided by Discogs
+          </a>
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function SokTab() {
@@ -147,12 +198,13 @@ export function SokTab() {
             if (z.albums.length || z.artists.length) mb = { ...z, source: 'MusicBrainz', note: `Inget hittades för "${t}". Här är träffar med liknande stavning.` };
           }
         } catch (e) {
-          if (!(e instanceof Busy)) throw e;
+          // Upptaget eller nås inte: Deezer får svara i stället.
           busyMb = true;
+          if (!(e instanceof Busy)) console.warn('MusicBrainz', e);
         }
         const dz = await dzP;
         if (mb) return { ...mb, albums: mergeByPopularity(mb.albums, dz) };
-        if (dz.length) return { artists: [], albums: dz, source: 'Deezer', note: busyMb ? 'Musikdatabasen MusicBrainz var upptagen, så träffarna kommer från Deezer.' : undefined };
+        if (dz.length) return { artists: [], albums: dz, source: 'Deezer', note: busyMb ? 'Musikdatabasen MusicBrainz svarade inte, så träffarna kommer från Deezer.' : undefined };
         if (busyMb) throw new Busy('upptaget');
         return { artists: [], albums: [], source: 'MusicBrainz', suggest: await deezerArtists(t).catch(() => []) };
       },
@@ -212,12 +264,11 @@ export function SokTab() {
           }
           return { artists, fuzzy, alt: [], chosen };
         } catch (e) {
-          // MusicBrainz upptaget: visa artistens mest sparade album på Deezer i stället.
-          if (!(e instanceof Busy)) throw e;
+          // MusicBrainz upptaget eller nås inte: visa artistens mest sparade album på Deezer i stället.
           const dz = await deezerBest(t).catch(() => null);
           if (!dz || !dz.albums.length) throw e;
           const a: SearchArtist = { mbid: 'deezer', name: dz.artist, info: null };
-          return { artists: [a], fuzzy: false, alt: [], chosen: { a, b: { artist: dz.artist, albums: dz.albums.map((x) => ({ ...x, rating: null, votes: 0 })), note: 'MusicBrainz var upptaget. Här är artistens mest sparade album på Deezer i stället.' }, votes: 0 } };
+          return { artists: [a], fuzzy: false, alt: [], chosen: { a, b: { artist: dz.artist, albums: dz.albums.map((x) => ({ ...x, rating: null, votes: 0 })), note: 'Musikdatabasen MusicBrainz svarade inte. Här är artistens mest sparade album på Deezer i stället.' }, votes: 0 } };
         }
       },
       (d) => {
@@ -263,6 +314,7 @@ export function SokTab() {
     const rating = 'rating' in al ? al.rating : null;
     return (
       <li key={al.mbid} className={'srow' + (isOpen ? ' open' : '')}>
+        <div className="srow-head">
         <button type="button" className="srow-main" onClick={() => setOpen(isOpen ? null : al.mbid)} aria-expanded={isOpen}>
           {rank !== undefined && <span className="srank">{rank}</span>}
           <span className="sthumb">
@@ -284,14 +336,26 @@ export function SokTab() {
             {have && <span className="sbadge">{have === 'owned' ? 'Du äger den' : 'På din önskelista'}</span>}
           </span>
         </button>
+        <button
+          type="button"
+          className="play-round"
+          aria-label={`Lyssna på ${al.title}`}
+          onClick={() => {
+            setOpen(al.mbid);
+            setPlaying(al.mbid);
+          }}
+        >
+          ▶
+        </button>
+        </div>
         {isOpen && (
           <div className="sdetail">
             {friends.length > 0 && <p className="muted small">Ägs av {friends.map((p) => p.name).join(', ')}</p>}
             {playing === al.mbid ? (
-              <SpotifyPlayer release={{ id: 'sok-' + al.mbid, artist: al.artist, title: al.title }} temp />
+              <SpotifyPlayer release={{ id: 'sok-' + al.mbid, artist: al.artist, title: al.title }} temp autoOpen />
             ) : (
               <button type="button" className="btn btn-green btn-sm" onClick={() => setPlaying(al.mbid)}>
-                ▶ Lyssna
+                ▶ Lyssna här i appen
               </button>
             )}
             {!have && (
@@ -304,13 +368,7 @@ export function SokTab() {
                 </button>
               </div>
             )}
-            <div className="chips">
-              {shopLinks(al.artist, al.title).map((l) => (
-                <a key={l.label} className="chip" href={l.href} target="_blank" rel="noreferrer">
-                  {l.label} ↗
-                </a>
-              ))}
-            </div>
+            <PriceBox artist={al.artist} title={al.title} token={token} />
           </div>
         )}
       </li>

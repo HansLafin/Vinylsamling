@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import type { Profile, RecordView } from '@/lib/types';
-import { Avatar, Cover } from './ui';
+import { Avatar, Cover, scrollInView } from './ui';
 
 export interface GalleryItem {
   view: RecordView;
@@ -11,12 +11,12 @@ export interface GalleryItem {
 }
 
 /** Omslagsgalleri: 4 per rad på telefon, fler på bred skärm. */
-export function Gallery({ items, onOpen, scrollToId, empty }: { items: GalleryItem[]; onOpen: (v: RecordView) => void; scrollToId?: string | null; empty?: string }) {
+export function Gallery({ items, onOpen, onPlay, scrollToId, empty }: { items: GalleryItem[]; onOpen: (v: RecordView) => void; onPlay?: (v: RecordView) => void; scrollToId?: string | null; empty?: string }) {
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (!scrollToId) return;
     const el = ref.current?.querySelector(`[data-id="${CSS.escape(scrollToId)}"]`);
-    el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    scrollInView(el, 'center');
   }, [scrollToId]);
 
   if (!items.length) return <p className="empty">{empty ?? 'Inga skivor här ännu.'}</p>;
@@ -41,6 +41,11 @@ export function Gallery({ items, onOpen, scrollToId, empty }: { items: GalleryIt
             <span className="cell-title">{view.release.title}</span>
             {tag && <span className={'tag ' + (tag === 'same' ? 'tag-same' : 'tag-other')}>{tag === 'same' ? 'Samma pressning' : 'Annan pressning'}</span>}
           </button>
+          {onPlay && (
+            <button type="button" className="play-round mini" aria-label={`Lyssna på ${view.release.title}`} onClick={() => onPlay(view)}>
+              ▶
+            </button>
+          )}
         </li>
       ))}
     </ul>

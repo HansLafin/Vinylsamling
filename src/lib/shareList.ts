@@ -48,7 +48,7 @@ export async function decodeList(code: string): Promise<SharedList | null> {
     return {
       who: String(d.who ?? '').slice(0, 80),
       kind: d.kind === 'wanted' ? 'wanted' : 'owned',
-      items: d.items.slice(0, 2000).map((x) => ({ a: String(x.a ?? '').slice(0, 200), t: String(x.t ?? '').slice(0, 200), y: typeof x.y === 'number' ? x.y : null })),
+      items: d.items.slice(0, 20000).map((x) => ({ a: String(x.a ?? '').slice(0, 200), t: String(x.t ?? '').slice(0, 200), y: typeof x.y === 'number' ? x.y : null })),
     };
   } catch {
     return null;

@@ -131,3 +131,42 @@ export async function deezerBest(q: string): Promise<{ artist: string; albums: S
     });
   return { artist: a.name, albums };
 }
+
+export interface AlbumPrice {
+  lowest: { value: number; currency: string } | null;
+  forSale: number;
+  checked: number; // hur många utgåvor vi tittat på
+  url: string;
+  at: number;
+}
+const priceMem = new Map<string, AlbumPrice>();
+
+/** Lägsta pris på Discogs för ett album på vinyl, över de vanligaste utgåvorna. Bara i minnet, högst 30 minuter. */
+export async function albumPrice(f: Fetch, token: string, artist: string, title: string): Promise<AlbumPrice> {
+  const k = normalize(artist) + '|' + normalize(title);
+  const hit = priceMem.get(k);
+  if (hit && Date.now() - hit.at < 30 * 60e3) return hit;
+  const d = await dget<{ results?: { id: number }[] }>(
+    f,
+    `/database/search?type=release&format=Vinyl&per_page=8&artist=${encodeURIComponent(artist)}&release_title=${encodeURIComponent(cleanTitle(title))}`,
+    token,
+  );
+  const ids = (d.results ?? []).map((x) => x.id).slice(0, 5);
+  let lowest: AlbumPrice['lowest'] = null;
+  let forSale = 0;
+  let checked = 0;
+  for (const id of ids) {
+    await sleep(1100);
+    try {
+      const s = await dget<{ lowest_price?: { value: number; currency: string } | null; num_for_sale?: number | null }>(f, `/marketplace/stats/${id}?curr_abbr=SEK`, token);
+      checked++;
+      forSale += s.num_for_sale ?? 0;
+      if (s.lowest_price && (!lowest || s.lowest_price.value < lowest.value)) lowest = s.lowest_price;
+    } catch (e) {
+      if (e instanceof DiscogsError && (e.kind === 'busy' || e.kind === 'auth')) break;
+    }
+  }
+  const out = { lowest, forSale, checked, url: `https://www.discogs.com/search/?q=${encodeURIComponent(`${artist} ${cleanTitle(title)}`)}&type=release&format_exact=Vinyl`, at: Date.now() };
+  priceMem.set(k, out);
+  return out;
+}

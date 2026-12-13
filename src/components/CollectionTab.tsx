@@ -55,7 +55,18 @@ export function CollectionTab() {
 
   const [sharing, setSharing] = useState(false);
   const [prepared, setPrepared] = useState<PreparedShare | null>(null);
-  useEffect(() => setPrepared(null), [seg, base]);
+  // Länken görs i förväg, så att ett enda tryck skickar den (iPhone kräver att delningen startar direkt i trycket).
+  useEffect(() => {
+    let live = true;
+    setPrepared(null);
+    const t = setTimeout(() => {
+      prepareListShare(me.name, base, seg).then((p) => live && setPrepared(p), () => {});
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [seg, base, me.name]);
   const shareText = useMemo(() => listText(me.name, base, seg), [seg, me.name, base]);
   const keys = activeKeys(filters);
   const removeFilter = (k: FilterKey) => setFilters((f) => ({ ...f, [k]: undefined }));
@@ -134,7 +145,6 @@ export function CollectionTab() {
               onClick={async () => {
                 if (prepared) {
                   await sendPreparedShare(prepared);
-                  setPrepared(null);
                   return;
                 }
                 setSharing(true);
@@ -145,13 +155,13 @@ export function CollectionTab() {
                 }
               }}
             >
-              {sharing ? 'Gör bilden …' : prepared ? 'Bilden är klar – skicka' : 'Dela via SMS'}
+              {sharing ? 'Gör länken …' : 'Dela via SMS'}
             </button>
-            <Info text={`Skickar en bild med omslagen och en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, artist, album och år. Värden och anteckningar skickas aldrig.`} />
+            <Info text={`Skickar en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, artist, album och år, sorterad på artist. Listan ligger i själva länken, så den räcker för tusentals skivor. Värden och anteckningar skickas aldrig.`} />
           </span>
       </div>
 
-      <Gallery items={items} onOpen={open} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
+      <Gallery items={items} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
 
       {sheet === 'filter' && (
         <FilterSheet

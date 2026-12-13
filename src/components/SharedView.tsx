@@ -2,9 +2,13 @@
 import { useEffect, useState } from 'react';
 import { decodeList, type SharedList } from '@/lib/shareList';
 import { Cover } from './ui';
+import { SpotifyPlayer } from './SpotifyPlayer';
 
 export default function SharedView() {
   const [list, setList] = useState<SharedList | null | 'fel'>(null);
+  const [playing, setPlaying] = useState<number | null>(null);
+  const [q, setQ] = useState('');
+  const [shown, setShown] = useState(60);
   useEffect(() => {
     const load = () => {
       const code = location.hash.slice(1);
@@ -33,18 +37,36 @@ export default function SharedView() {
           <p className="muted">
             {list.items.length} {list.items.length === 1 ? 'skiva' : 'skivor'}
           </p>
+          {list.items.length > 12 && (
+            <input className="shared-search" type="search" placeholder="Sök artist eller album" value={q} onChange={(e) => { setQ(e.target.value); setShown(60); }} aria-label="Sök i listan" />
+          )}
           <ul className="shared-grid">
-            {list.items.map((it, i) => (
-              <li key={i}>
-                <Cover release={{ artist: it.a, title: it.t }} />
+            {list.items
+              .map((it, i) => ({ it, i }))
+              .filter(({ it }) => !q.trim() || `${it.a} ${it.t}`.toLowerCase().includes(q.trim().toLowerCase()))
+              .slice(0, shown)
+              .map(({ it, i }) => (
+              <li key={i} className={playing === i ? 'wide' : ''}>
+                <button type="button" className="shared-item" onClick={() => setPlaying(playing === i ? null : i)} aria-label={`Lyssna på ${it.t}`}>
+                  <Cover release={{ artist: it.a, title: it.t }} />
+                  <span className="play-round on-cover" aria-hidden>
+                    ▶
+                  </span>
+                </button>
                 <b>{it.t}</b>
                 <span className="muted small">
                   {it.a}
                   {it.y ? ` · ${it.y}` : ''}
                 </span>
+                {playing === i && <SpotifyPlayer release={{ id: `delad-${i}`, artist: it.a, title: it.t }} temp autoOpen />}
               </li>
             ))}
           </ul>
+          {list.items.length > shown && !q.trim() && (
+            <button type="button" className="btn btn-dark wide" onClick={() => setShown(shown + 60)}>
+              Visa fler ({list.items.length - shown} kvar)
+            </button>
+          )}
         </>
       )}
       <footer className="shared-foot">

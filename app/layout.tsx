@@ -16,6 +16,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // Ingen zoom av hela sidan: på iPhone kunde menyn hamna utanför skärmen. Kartan zoomar själv.
+  maximumScale: 1,
   viewportFit: 'cover',
   themeColor: '#070807',
 };

@@ -152,3 +152,9 @@ export async function searchDiscogs(f: Fetch, token: string, by: { barcode?: str
     }))
     .sort((a, b) => Number(/vinyl/i.test(b.format ?? '')) - Number(/vinyl/i.test(a.format ?? '')));
 }
+
+/** Matrisnummer (runout) för en utgåva, från Discogs utgåvesida. */
+export async function releaseMatrix(f: Fetch, token: string, id: number): Promise<string[]> {
+  const d = await get<{ identifiers?: { type: string; value: string }[] }>(f, `/releases/${id}`, token);
+  return (d.identifiers ?? []).filter((x) => /matrix|runout/i.test(x.type)).map((x) => x.value);
+}

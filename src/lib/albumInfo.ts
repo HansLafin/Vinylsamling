@@ -165,6 +165,12 @@ async function findSpotify(artist: string, title: string, appleUrl: string | nul
 }
 
 /** En Spotify-länk som du klistrat in. Sparas i telefonen för just det albumet. */
+/** Omslag som appen redan hittat för albumet, utan att fråga någon tjänst. */
+export function knownCover(artist: string, title: string): string | null {
+  loadCache();
+  return mem.get(keyFor(artist, title))?.coverUrl ?? null;
+}
+
 export function rememberSpotify(artist: string, title: string, id: string) {
   loadCache();
   const k = keyFor(artist, title);

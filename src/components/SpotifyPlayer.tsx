@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Release } from '@/lib/types';
 import { keyFor, rememberSpotify, spotifyTrace, useAlbumInfo } from '@/lib/albumInfo';
-import { PREVIEW, useStore } from '@/lib/store';
+import { PREVIEW, useOptionalStore } from '@/lib/store';
 import { spotifyIdFromUrl } from '@/lib/albumLookup';
-import { Info } from './ui';
+import { Info, scrollInView } from './ui';
 
 // Spotifys officiella iFrame Embed API. Spelaren förladdas när skivan öppnas och
 // play anropas i samma tryck, så att första låten startar direkt (spec avsnitt 8).
@@ -43,11 +43,11 @@ function loadApi(): Promise<IFrameAPI> {
 }
 
 /** temp: skivan finns inte i samlingen (t.ex. ett sökresultat). Då sparas en inklistrad länk bara i telefonens minne för omslag och Spotify. */
-export function SpotifyPlayer({ release, temp = false }: { release: Pick<Release, 'id' | 'artist' | 'title'> & Partial<Release>; temp?: boolean }) {
+export function SpotifyPlayer({ release, temp = false, autoOpen = false }: { release: Pick<Release, 'id' | 'artist' | 'title'> & Partial<Release>; temp?: boolean; autoOpen?: boolean }) {
   const [pastedId, setPastedId] = useState<string | null>(null);
   const found = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl, spotifyAlbumId: release.spotifyAlbumId || pastedId }, true);
   const { spotifyAlbumId, done } = found;
-  const { dispatch } = useStore();
+  const store = useOptionalStore();
   const [paste, setPaste] = useState('');
   const [pasteMsg, setPasteMsg] = useState<string | null>(null);
   const savePaste = () => {
@@ -55,7 +55,7 @@ export function SpotifyPlayer({ release, temp = false }: { release: Pick<Release
     if (!id) return setPasteMsg('Det där ser inte ut som en länk till ett album på Spotify.');
     setPastedId(id);
     rememberSpotify(release.artist, release.title, id);
-    if (!temp) dispatch({ type: 'setReleaseInfo', releaseId: release.id, patch: { spotifyAlbumId: id } });
+    if (!temp && store) store.dispatch({ type: 'setReleaseInfo', releaseId: release.id, patch: { spotifyAlbumId: id } });
     setPaste('');
     setPasteMsg(null);
   };
@@ -136,8 +136,23 @@ export function SpotifyPlayer({ release, temp = false }: { release: Pick<Release
   const notFound = !PREVIEW && done && !spotifyAlbumId;
   const canPlay = !!spotifyAlbumId && !failed;
 
+  // Från en Lyssna-knapp: öppna spelaren direkt i appen så fort albumet är hittat.
+  const autoDone = useRef(false);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (autoOpen) setTimeout(() => scrollInView(card.current, 'center'), 300);
+  }, [autoOpen]);
+  useEffect(() => {
+    if (!autoOpen || !canPlay || autoDone.current) return;
+    autoDone.current = true;
+    setOpen(true);
+    wantPlay.current = true;
+    if (ctrl.current && ready) ctrl.current.play();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen, canPlay]);
+
   return (
-    <section className="card">
+    <section className="card" ref={card}>
       <h2>
         Lyssna på Spotify{' '}
         <Info text="Spela här spelar skivan inne i appen. På iPhone tillåter Spotify bara 30 sekunder per låt i andra appar och webbsidor. Hela albumet i Spotify öppnar Spotify-appen på skivan, där du trycker play." />
@@ -178,8 +193,8 @@ export function SpotifyPlayer({ release, temp = false }: { release: Pick<Release
               ▶ Spela här
             </button>
           ) : null}
-          <a className={'btn ' + (canPlay ? 'btn-dark' : 'btn-green')} href={appUrl}>
-            {canPlay ? 'Hela albumet i Spotify' : 'Sök albumet i Spotify'}
+          <a className="btn btn-dark" href={appUrl}>
+            {canPlay ? 'Öppna Spotify-appen ↗' : 'Sök i Spotify-appen ↗'}
           </a>
         </div>
       )}
