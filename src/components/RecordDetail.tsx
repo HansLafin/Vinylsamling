@@ -162,7 +162,7 @@ export function RecordDetail({ recordId, play = false }: { recordId: string; pla
         </div>
       </header>
 
-      {isMine && (!r.coverUrl || r.coverUrl.startsWith('data:')) && <FetchCover recordId={rec.id} artist={r.artist} title={r.title} hasPhoto={!!r.coverUrl} />}
+      {isMine && <FetchCover key={r.artist + '|' + r.title} recordId={rec.id} artist={r.artist} title={r.title} cover={r.coverUrl ?? null} />}
 
       {rec.status === 'wanted' && (
         <div className="row-btns">
@@ -294,38 +294,37 @@ export function EditRecord({ recordId }: { recordId: string }) {
   );
 }
 
-function FetchCover({ recordId, artist, title, hasPhoto }: { recordId: string; artist: string; title: string; hasPhoto: boolean }) {
+function FetchCover({ recordId, artist, title, cover }: { recordId: string; artist: string; title: string; cover: string | null }) {
   const { dispatch } = useStore();
-  const [state, setState] = useState<'idle' | 'busy' | 'none'>('idle');
-  const auto = useAlbumInfo(artist, title, { coverUrl: null });
-  // Hittas det riktiga omslaget sparas det på skivan, så ditt foto blir bara en reserv.
+  const own = !cover || cover.startsWith('data:');
+  const [state, setState] = useState<'idle' | 'busy' | 'none' | 'same' | 'ok'>('idle');
+  const auto = useAlbumInfo(artist, title, { coverUrl: own ? null : cover });
+  // Ett eget foto byts automatiskt mot det riktiga omslaget när det hittas.
   useEffect(() => {
-    if (auto.coverUrl) dispatch({ type: 'setCover', id: recordId, coverUrl: auto.coverUrl });
-  }, [auto.coverUrl, recordId, dispatch]);
-  if (auto.coverUrl) return null;
-  if (!auto.done) return <p className="muted small fetch-cover">Letar efter omslaget …</p>;
+    if (own && auto.coverUrl) dispatch({ type: 'setCover', id: recordId, coverUrl: auto.coverUrl });
+  }, [own, auto.coverUrl, recordId, dispatch]);
+  const searching = own && !auto.done;
   return (
     <div className="fetch-cover">
       <button
         type="button"
-        className="btn btn-dark"
-        disabled={state === 'busy'}
+        className="btn btn-dark btn-sm"
+        disabled={state === 'busy' || searching}
         onClick={async () => {
           setState('busy');
           const url = await refreshCover(artist, title).catch(() => null);
-          if (url) dispatch({ type: 'setCover', id: recordId, coverUrl: url });
-          else setState('none');
+          if (!url) return setState('none');
+          if (url === cover) return setState('same');
+          dispatch({ type: 'setCover', id: recordId, coverUrl: url });
+          setState('ok');
         }}
       >
-        {state === 'busy' ? 'Letar efter omslaget …' : 'Hämta omslag'}
+        {state === 'busy' || searching ? 'Letar efter omslaget …' : 'Hämta omslag'}
       </button>
-      <p className="muted small">
-        {state === 'none'
-          ? `Hittade inget omslag för ${artist} – ${title}. Kolla att artist och album är rätt stavade under Om skivan.`
-          : hasPhoto
-            ? 'Just nu visas ditt eget foto.'
-            : 'Skivan har inget omslag än.'}
-      </p>
+      {state === 'none' && <p className="muted small">Hittade inget omslag för {artist} – {title}. Kolla att artist och album är rätt stavade under Om skivan.</p>}
+      {state === 'same' && <p className="muted small">Det här är det omslag som finns att hämta.</p>}
+      {state === 'ok' && <p className="muted small ok-text">✓ Omslaget är hämtat.</p>}
+      {state === 'idle' && own && auto.done && !auto.coverUrl && <p className="muted small">Hittade inget omslag. {cover ? 'Ditt eget foto visas.' : ''}</p>}
     </div>
   );
 }

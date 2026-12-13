@@ -440,5 +440,5 @@ a.srow-main { color: inherit; text-decoration: none; }
 .avatar-cam { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; background: var(--green); display: grid; place-items: center; font-size: 14px; }
 .ok-text { color: var(--green); }
 
-.fetch-cover { display: grid; gap: 6px; margin: 4px 0 12px; }
+.fetch-cover { display: grid; gap: 6px; justify-items: start; margin: 4px 0 12px; }
 .fetch-cover p { margin: 0; }
