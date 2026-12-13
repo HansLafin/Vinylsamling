@@ -9,7 +9,6 @@ import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
-import { hansStart } from '@/data/testdata';
 
 export function ProfileRow() {
   const { me } = useStore();
@@ -259,13 +258,6 @@ function Welcome() {
           Sök album
         </button>
       </div>
-      <button
-        type="button"
-        className="btn btn-green btn-block"
-        onClick={() => dispatch({ type: 'restore', data: hansStart() })}
-      >
-        Hans: hämta mina 9 skivor
-      </button>
     </section>
   );
 }
