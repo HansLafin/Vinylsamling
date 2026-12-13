@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { visibleRecords } from '@/lib/selectors';
 import { normalize } from '@/lib/match';
-import { SpotifyButton } from './SpotifyButton';
-import { makeTips, type Tip } from '@/lib/tips';
+import { SpotifyButton, prefetchSpotify } from './SpotifyButton';
+import { makeTips, tipKey, type Tip } from '@/lib/tips';
 import { Cover, Info, scrollInView } from './ui';
 
-const key = (a: string, t: string) => normalize(a) + '|' + normalize(t);
+const key = tipKey;
+/** Så många tips visas åt gången. */
+const SHOW = 12;
 
 export function TipsCard() {
   const { data, me, dispatch } = useStore();
@@ -17,7 +19,7 @@ export function TipsCard() {
     const w = new Map<string, { artist: string; weight: number; bad: number }>();
     for (const v of all) {
       const r = v.record.myRating;
-      if (!r || v.record.status !== 'owned') continue;
+      if (!r) continue;
       const a = v.release.artist;
       const cur = w.get(normalize(a)) ?? { artist: a, weight: 0, bad: 0 };
       if (r === 'mycket_bra') cur.weight += 2;
@@ -32,10 +34,13 @@ export function TipsCard() {
       owned: new Set(all.map((v) => key(v.release.artist, v.release.title))),
     };
   }, [all]);
+  const dismissed = useMemo(() => new Set(data.settings?.dismissedTips ?? []), [data.settings?.dismissedTips]);
   const sig = liked.map((l) => l.artist + l.weight).join(',');
   const [tips, setTips] = useState<Tip[] | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const pickRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (picked) scrollInView(pickRef.current);
@@ -45,12 +50,27 @@ export function TipsCard() {
     if (!liked.length) return setTips(null);
     let live = true;
     setTips([]);
-    makeTips(liked, owned, bad, (t) => live && setTips(t)).catch(() => live && setTips((t) => t ?? []));
+    setDone(false);
+    makeTips(liked, new Set([...owned, ...dismissed]), bad, (t) => live && setTips(t))
+      .catch(() => live && setTips((t) => t ?? []))
+      .finally(() => live && setDone(true));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
+
+  const tipSig = (tips ?? []).map((t) => t.title).join('|');
+  useEffect(() => {
+    if (!tips?.length) return;
+    let live = true;
+    const t = setTimeout(() => prefetchSpotify(tips.slice(0, 12), () => live), 1500);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tipSig]);
 
   const rated = all.filter((v) => v.record.myRating).length;
   if (!liked.length) {
@@ -69,15 +89,25 @@ export function TipsCard() {
     setAdded((s) => new Set(s).add(key(t.artist, t.title)));
   };
 
-  const list = (tips ?? []).filter((t) => !owned.has(key(t.artist, t.title)) || added.has(key(t.artist, t.title)));
+  const list = (tips ?? [])
+    .filter((t) => !dismissed.has(key(t.artist, t.title)))
+    .filter((t) => !owned.has(key(t.artist, t.title)) || added.has(key(t.artist, t.title)))
+    .slice(0, SHOW);
+  // Båda knapparna döljer tipset för alltid. Inget läggs i samlingen; den skivan fotar du själv.
+  const dismiss = (t: Tip, have: boolean) => {
+    dispatch({ type: 'updateSettings', patch: { dismissedTips: [...(data.settings?.dismissedTips ?? []), key(t.artist, t.title)] } });
+    setPicked(null);
+    setNote(have ? `${t.title} visas inte igen. Fota den när du vill lägga in den i samlingen.` : `${t.title} är borttagen och visas inte igen.`);
+  };
   const sel = list.find((t) => key(t.artist, t.title) === picked) ?? null;
 
   return (
     <div className="tips">
       <p className="muted small">
-        Skivor du kan gilla, utifrån ditt betyg. Tryck på en skiva för att lägga den på önskelistan, lyssna eller köpa.{' '}
-        <Info text="Fler album av artister du gillar, kritikernas bästa först, och liknande artister. Skivor du redan har och artister du gett Dålig visas inte." />
+        Skivor du kan gilla, utifrån ditt betyg. Tryck på en skiva för att lägga den på önskelistan, lyssna, köpa eller ta bort den.{' '}
+        <Info text="Fler album av artister du gillar, kritikernas bästa först, och liknande artister. Skivor du redan har, skivor du tagit bort och artister du gett Dålig visas inte. Tar du bort ett tips kommer ett nytt i stället." />
       </p>
+      {note && !sel && <p className="ok-text">{note}</p>}
       {sel && (
         <section className="card tip-pick" ref={pickRef}>
           <div className="tip-pick-head">
@@ -99,16 +129,25 @@ export function TipsCard() {
             <a className="btn btn-dark btn-sm" href={`https://www.tradera.com/search?q=${encodeURIComponent(`${sel.artist} ${sel.title} vinyl`)}`} target="_blank" rel="noreferrer">
               Köp ↗
             </a>
+            <button type="button" className="btn btn-dark btn-sm" onClick={() => dismiss(sel, true)}>
+              ✓ Har den redan
+            </button>
+            <button type="button" className="btn btn-dark btn-sm" onClick={() => dismiss(sel, false)}>
+              ✕ Inte intresserad
+            </button>
           </div>
         </section>
       )}
-      {tips && list.length === 0 && <p className="status-box">Letar efter tips …</p>}
+      {tips && list.length === 0 && <p className="status-box">{done ? 'Inga fler tips just nu. Ge fler skivor betyg, så kommer nya.' : 'Letar efter tips …'}</p>}
       <ul className="gallery">
         {list.map((t) => {
           const k = key(t.artist, t.title);
           return (
             <li key={k}>
-              <button type="button" className={'cell press' + (k === picked ? ' picked' : '')} onClick={() => setPicked(k === picked ? null : k)}>
+              <button type="button" className={'cell press' + (k === picked ? ' picked' : '')} onClick={() => {
+                  setNote(null);
+                  setPicked(k === picked ? null : k);
+                }}>
                 <span className="cover-wrap">
                   <Cover release={{ artist: t.artist, title: t.title }} />
                   {added.has(k) && <span className="new-badge">✓</span>}

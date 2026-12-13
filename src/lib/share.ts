@@ -1,4 +1,16 @@
 import type { RecordView } from './types';
+import { sortList, type SortKey } from './filters';
+
+/** Text om ordningen i en delad lista. */
+export const ORDER_TEXT: Record<SortKey, string> = {
+  artist: 'Sorterad efter artist',
+  year: 'Sorterad efter år, äldst först',
+  value: 'Sorterad efter värde, högst först',
+  condition: 'Sorterad efter skick, bäst först',
+  country: 'Sorterad efter land',
+  added: 'Sorterad efter senast tillagd',
+  mine: 'Sorterad efter mitt betyg, bäst först',
+};
 
 // Önskelistan eller samlingen som SMS-text. Innehåller bara artist, titel och år, aldrig
 // värden, anteckningar, foton eller skivor som är dolda.
@@ -45,18 +57,19 @@ export interface PreparedShare {
 }
 
 /** Steg 1: gör bilden av omslagen och länken till en sida med hela listan. Kan ta några sekunder. */
-export async function prepareListShare(name: string, list: RecordView[], status: 'owned' | 'wanted'): Promise<PreparedShare> {
+export async function prepareListShare(name: string, list: RecordView[], status: 'owned' | 'wanted', sort: SortKey = 'artist'): Promise<PreparedShare> {
   const { encodeList } = await import('./shareList');
-  const rows = list.filter((v) => v.record.status === status && !v.record.hiddenFromFriends);
+  // Samma ordning som du ser i appen.
+  const rows = sortList(list.filter((v) => v.record.status === status && !v.record.hiddenFromFriends), sort);
+  const order = ORDER_TEXT[sort];
   const n = name.trim();
   const word = status === 'wanted' ? 'önskelista' : 'vinylsamling';
   const who = n ? `${/[sxz]$/i.test(n) ? n : n + 's'} ${word}` : status === 'wanted' ? 'Min önskelista' : 'Min vinylsamling';
   const shared = {
     who,
     kind: status,
-    items: rows
-      .map((v) => ({ a: v.release.artist, t: v.release.title, y: v.release.year ?? null }))
-      .sort((a, b) => `${a.a} ${a.t}`.localeCompare(`${b.a} ${b.t}`, 'sv')),
+    order,
+    items: rows.map((v) => ({ a: v.release.artist, t: v.release.title, y: v.release.year ?? null })),
   };
   const appUrl = `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/`;
   const count = `${shared.items.length} ${shared.items.length === 1 ? 'skiva' : 'skivor'}`;
@@ -64,7 +77,7 @@ export async function prepareListShare(name: string, list: RecordView[], status:
   // för tusentals skivor. Mottagaren ser förhandsbilden i Meddelanden och trycker på den.
   const code = await encodeList(shared);
   const files: File[] = [];
-  let text = `${who} (${count}):\n${appUrl}dela/#${code}`;
+  let text = `${who} (${count}). ${order}:\n${appUrl}dela/#${code}`;
   if (code.length > 60000) {
     // Väldigt stora samlingar (runt 8 000 skivor och fler): skicka listan som en fil i stället.
     const { makeShareHtml } = await import('./shareHtml');
@@ -73,9 +86,10 @@ export async function prepareListShare(name: string, list: RecordView[], status:
       who,
       rows.map((v) => ({ a: v.release.artist, t: v.release.title, y: v.release.year ?? null, c: v.release.coverUrl?.startsWith('https://') ? v.release.coverUrl : knownCover(v.release.artist, v.release.title) })),
       appUrl,
+      order,
     );
     files.push(new File([html], `${word}.html`, { type: 'text/html' }));
-    text = `${who} (${count}). Öppna filen ${word}.html för att se alla med omslag.`;
+    text = `${who} (${count}). ${order}. Öppna filen ${word}.html för att se alla med omslag.`;
   }
   return { text, files };
 }

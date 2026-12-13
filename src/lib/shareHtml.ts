@@ -9,7 +9,7 @@ export interface HtmlItem {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
-export function makeShareHtml(title: string, items: HtmlItem[], _appUrl?: string): string {
+export function makeShareHtml(title: string, items: HtmlItem[], _appUrl?: string, order?: string): string {
   const sorted = [...items].sort((x, y) => `${x.a} ${x.t}`.localeCompare(`${y.a} ${y.t}`, 'sv'));
   const rows = sorted
     .map((it) => {
@@ -31,7 +31,7 @@ li{display:grid;gap:3px}li img,.ph{width:100%;aspect-ratio:1;object-fit:cover;bo
 li b{font-size:13px}li span{color:#9aa39c;font-size:12px}
 footer{padding:0 16px 30px;color:#9aa39c;font-size:13px}a{color:#1db954}
 </style></head><body>
-<header><h1>${esc(title)}</h1></header>
+<header><h1>${esc(title)}</h1>${order ? `<p class="sub">${esc(order)}</p>` : ''}</header>
 <ul>
 ${rows}
 </ul>
