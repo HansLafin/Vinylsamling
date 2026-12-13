@@ -203,6 +203,14 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .pill { display: inline-block; font-size: 11px; font-weight: 700; background: var(--green); color: #fff; border-radius: 99px; padding: 2px 8px; margin: 6px 6px 0 0; }
 .pill.dim { background: var(--surface-2); color: var(--muted); }
 .card { background: #121513e6; border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.fold-head { display: flex; align-items: center; gap: 8px; }
+.fold-btn { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; padding: 6px 0; min-height: 40px; cursor: pointer; text-align: left; }
+.fold-head .fold-btn { order: 0; } .fold-head > :not(.fold-btn) { order: 1; }
+.fold-chev { order: 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: var(--green-ink); font-size: 18px; font-weight: 800; flex: none; }
+.story { display: grid; gap: 8px; }
+.story h3 { font-size: 14px; margin: 6px 0 2px; color: var(--green); }
+.story p { margin: 0 0 6px; line-height: 1.45; }
+.story a { color: var(--green); }
 .card h2 { font-size: 15px; display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .frow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 6px 0; border-top: 1px solid #ffffff0d; min-height: 38px; }
 .frow.sub { border-top: 0; padding-top: 0; min-height: 0; }

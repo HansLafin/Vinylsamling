@@ -4,7 +4,7 @@ import { PREVIEW, useStore } from '@/lib/store';
 import { formatDate, formatSek } from '@/lib/selectors';
 import { DiscogsError, findRelease, getPrices, toSek, type DiscogsCandidate, type DiscogsPrices } from '@/lib/discogs';
 import type { RecordView } from '@/lib/types';
-import { Info } from './ui';
+import { Fold, Info } from './ui';
 import { useStack } from './stack';
 
 // Värde och pris. Appen hittar aldrig på priser: antingen sätter man värdet själv,
@@ -80,10 +80,7 @@ export function ValueCard({ view }: { view: RecordView }) {
   const qx = encodeURIComponent([rel.artist, rel.title, rel.catalogNo].filter(Boolean).join(' '));
 
   return (
-    <section className="card">
-      <h2>
-        Värde &amp; pris <Info text="Appen hittar aldrig på priser. Värdet är antingen det du själv skriver in, eller ett prisförslag från Discogs som du väljer att använda. Prishistoriken sparas i telefonen varje gång värdet ändras." />
-      </h2>
+    <Fold title="Värde &amp; pris" info={<Info text="Appen hittar aldrig på priser. Värdet är antingen det du själv skriver in, eller ett prisförslag från Discogs som du väljer att använda. Prishistoriken sparas i telefonen varje gång värdet ändras." />}>
       {v ? (
         <>
           <div className="frow">
@@ -241,6 +238,6 @@ export function ValueCard({ view }: { view: RecordView }) {
           Blocket ↗
         </a>
       </div>
-    </section>
+    </Fold>
   );
 }

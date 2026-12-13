@@ -164,3 +164,22 @@ export function scrollInView(el: Element | null | undefined, block: 'start' | 'c
   const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   layer.scrollTo({ top: Math.max(0, off), behavior: smooth ? 'smooth' : 'auto' });
 }
+
+/** Ett kort som är hopfällt från början. Tryck på rubriken för att fälla ut det. */
+export function Fold({ title, info, children, className = '' }: { title: ReactNode; info?: ReactNode; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className={'card fold ' + className + (open ? ' open' : '')}>
+      <div className="fold-head">
+        <button type="button" className="fold-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span className="fold-title">{title}</span>
+          <span className="fold-chev" aria-hidden>
+            {open ? '−' : '+'}
+          </span>
+        </button>
+        {info}
+      </div>
+      {open && children}
+    </section>
+  );
+}
