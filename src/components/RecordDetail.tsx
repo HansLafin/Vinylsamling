@@ -84,10 +84,16 @@ function ConditionRows({ view, editable }: { view: RecordView; editable: boolean
           <span className="fval">{CONDITION_LABEL[view.record.condition]}</span>
         )}
       </div>
-      {view.record.conditionNote && !open && (
+      {!open && (view.record.conditionNote || editable) && (
         <div className="frow sub">
-          <span className="flabel" />
-          <span className="fval note">{view.record.conditionNote}</span>
+          <span className="flabel">Anteckning</span>
+          {editable ? (
+            <button type="button" className={'fval editable note' + (view.record.conditionNote ? '' : ' missing')} onClick={() => setOpen(true)}>
+              {view.record.conditionNote || '✎ Skriv en anteckning'}
+            </button>
+          ) : (
+            <span className="fval note">{view.record.conditionNote}</span>
+          )}
         </div>
       )}
       {open && (
@@ -99,7 +105,7 @@ function ConditionRows({ view, editable }: { view: RecordView; editable: boolean
               </button>
             ))}
           </div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} aria-label="Kommentar om skicket" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Egen anteckning, t.ex. lite knaster på sida A" aria-label="Anteckning om skicket" />
           <div className="row-btns">
             <button type="button" className="btn btn-dark" onClick={() => setOpen(false)}>
               ✕ Stäng
@@ -270,7 +276,7 @@ export function EditRecord({ recordId }: { recordId: string }) {
         </div>
         <label className="erow">
           <span className="flabel">Kommentar om skicket</span>
-          <input value={note} onChange={(e) => setNote(e.target.value)} />
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Egen anteckning, t.ex. lite knaster på sida A" />
         </label>
         <div className="row-btns end">
           <button type="button" className="btn btn-green btn-close" onClick={pop}>

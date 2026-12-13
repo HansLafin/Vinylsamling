@@ -173,19 +173,15 @@ export function SpotifyPlayer({ release, temp = false, autoOpen = false }: { rel
               × Stäng
             </button>
           </div>
-        </div>
-      )}
-      <div className={'embed-host' + (open ? ' show' : '')} ref={host} />
-      {open && (
-        <>
           <p className="open-row">
             <a className="btn btn-green open-album" href={appUrl}>
               Öppna albumet i Spotify
             </a>{' '}
             <Info text="Står det Preview spelar Spotify 30 sekunder per låt här i appen. Det är Spotifys regel för appar och webbsidor. Hela låtar får du i Spotify-appen." />
           </p>
-        </>
+        </div>
       )}
+      <div className={'embed-host' + (open ? ' show' : '')} ref={host} />
       {!open && (done || PREVIEW) && (
         <div className="row-btns">
           {canPlay ? (

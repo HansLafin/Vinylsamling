@@ -12,6 +12,7 @@ import { releaseMatrix } from '@/lib/discogs';
 import { readBarcode } from '@/lib/barcode';
 import { PREVIEW } from '@/lib/store';
 import { Cover, Info } from './ui';
+import { useAlbumInfo } from '@/lib/albumInfo';
 import { FIELDS } from './RecordDetail';
 import { useAppUi } from './appui';
 import { GUIDES } from '@/data/guides';
@@ -76,6 +77,7 @@ export function FotaTab() {
     return fresh();
   });
   const [cond, setCond] = useState<Condition>('inte_bedomt');
+  const [condNote, setCondNote] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
@@ -85,6 +87,10 @@ export function FotaTab() {
   const fileRef = useRef<HTMLInputElement>(null);
   const vals = d.vals;
   const ready = !!(vals.artist.trim() && vals.title.trim());
+  // Det riktiga omslaget hämtas alltid. Ditt eget foto används bara om inget hittas.
+  const auto = useAlbumInfo(vals.artist.trim(), vals.title.trim(), { coverUrl: ready ? null : '-' });
+  const autoCover = ready && auto.coverUrl && auto.coverUrl !== '-' ? auto.coverUrl : null;
+  const coverMissing = ready && auto.done && !autoCover;
 
   useEffect(() => {
     try {
@@ -107,6 +113,7 @@ export function FotaTab() {
     if (!d.done.includes('barcode') && !ranked.length && !ready) return 'barcode';
     if (!d.done.includes('label') && (unsure || !ready || !ranked.length)) return 'label';
     if (!d.done.includes('runout') && unsure) return 'runout';
+    if (coverMissing && !d.photo && !d.done.includes('cover')) return 'cover';
     return null;
   })();
   const kind: Kind = kindOverride ?? nextKind ?? 'cover';
@@ -172,7 +179,7 @@ export function FotaTab() {
       if (k === 'cover') {
         const photo = await smallJpeg(f);
         setD((cur) => ({ ...cur, photo, done: [...new Set([...cur.done, 'cover' as Kind])] }));
-        setMsg('Omslaget är sparat.');
+        setMsg(autoCover ? 'Ditt foto är sparat, men appen använder det riktiga omslaget som hittades.' : !auto.done ? 'Ditt foto är sparat. Appen letar fortfarande efter det riktiga omslaget och använder det om det hittas.' : 'Hittade inget omslag, så ditt foto används.');
         return;
       }
       if (k === 'barcode') {
@@ -242,6 +249,7 @@ export function FotaTab() {
   const reset = () => {
     setD(fresh());
     setCond('inte_bedomt');
+    setCondNote('');
     setMsg(null);
     setEdit(false);
     setShowCands(false);
@@ -261,7 +269,8 @@ export function FotaTab() {
       id,
       status,
       condition: cond,
-      release: { ...(r as Record<string, unknown>), ...d.extra, ...(d.photo ? { coverUrl: d.photo } : {}), artist: vals.artist.trim(), title: vals.title.trim() },
+      conditionNote: condNote.trim(),
+      release: { ...(r as Record<string, unknown>), ...d.extra, ...(autoCover ? { coverUrl: autoCover } : d.photo ? { coverUrl: d.photo } : {}), artist: vals.artist.trim(), title: vals.title.trim() },
     });
     reset();
     announceAdded(id, status);
@@ -279,8 +288,10 @@ export function FotaTab() {
           : 'Fota etiketten mitt på skivan. Där står katalognummer, skivbolag och land.'
         : kind === 'runout'
           ? 'Fortfarande flera möjliga utgåvor. Fota matrisnumret i den blanka ytan närmast etiketten.'
-          : ready
-            ? 'Skivan är identifierad. Kolla uppgifterna och tryck Spara. Vill du kan du fota omslaget.'
+          : coverMissing && !d.photo
+            ? 'Hittade inget omslag på nätet. Fota framsidan, så används ditt foto. Eller tryck Spara.'
+            : ready
+            ? 'Skivan är identifierad. Kolla uppgifterna och tryck Spara.'
             : 'Skriv in artist och album nedan, så kan du spara.';
 
   return (
@@ -333,11 +344,16 @@ export function FotaTab() {
       <section className="card disc-card">
         <div className="disc-top">
           <div className="disc-cover">
-            {d.photo ? <img src={d.photo} alt="Ditt foto av omslaget" /> : ready ? <Cover release={{ artist: vals.artist.trim(), title: vals.title.trim() }} /> : <span className="disc-empty" />}
+            {autoCover ? <img src={autoCover} alt="Omslaget" /> : d.photo ? <img src={d.photo} alt="Ditt foto av omslaget" /> : ready ? <Cover release={{ artist: vals.artist.trim(), title: vals.title.trim() }} /> : <span className="disc-empty" />}
           </div>
           <div>
             <b className="disc-title">{vals.title || 'Album saknas'}</b>
             <span className="muted">{vals.artist || 'Artist saknas'}</span>
+            {ready && (
+              <span className={'small ' + (autoCover ? 'ok-text' : 'muted')}>
+                {!auto.done ? 'Letar efter omslaget …' : autoCover ? '✓ Omslaget hittades' : d.photo ? 'Hittade inget omslag. Ditt foto används.' : 'Hittade inget omslag. Fota det, så används ditt foto.'}
+              </span>
+            )}
             {chosen && (
               <button type="button" className="textlink" onClick={() => setShowCands(!showCands)}>
                 {ranked.length > 1 ? `Utgåva 1 av ${ranked.length} möjliga · byt` : 'Hittad automatiskt · ändra nedan om något är fel'}
@@ -393,6 +409,7 @@ export function FotaTab() {
               </button>
             ))}
           </div>
+          <input value={condNote} onChange={(e) => setCondNote(e.target.value)} placeholder="Egen anteckning, t.ex. lite knaster på sida A" aria-label="Anteckning om skicket" />
         </div>
       </section>
 
