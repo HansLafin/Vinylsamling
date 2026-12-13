@@ -24,7 +24,7 @@ export const GUIDES: Guide[] = [
       'Tryck på ett tips. Då kan du lägga det på önskelistan, lyssna i Spotify eller leta efter skivan att köpa.',
       'Vill du inte ha ett tips trycker du Inte intresserad. Har du redan skivan men inte lagt in den, trycker du Har den redan. I båda fallen försvinner tipset för alltid och ett nytt kommer i stället. Skivan läggs inte in i samlingen, den fotar du själv.',
       'Skivor du redan har och artister du gett Dålig visas aldrig som tips.',
-      'Du kan sortera både Äger och Önskelista efter ditt betyg. Tryck på rutan under sökrutan, där det står Sortera, och välj Sortera: Mitt betyg. Då står betyget på varje omslag. Delar du listan via SMS kommer skivorna i samma ordning.',
+      'Du kan sortera både Äger och Önskelista efter ditt betyg. Tryck på rutan under sökrutan, där det står Sortera, och välj Sortera: Mitt betyg. På önskelistan står då betyget på varje omslag. Delar du listan via SMS kommer skivorna i samma ordning.',
     ],
   },
   {
