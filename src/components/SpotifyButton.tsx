@@ -2,14 +2,24 @@
 // Öppnar exakt rätt album i Spotify-appen. Känner appen inte till albumet letas det upp först
 // (några sekunder). Bara om det inte går öppnas en sökning på artist och album.
 import { useState, type ReactNode } from 'react';
-import { getAlbumInfo, knownSpotify, quickSpotify } from '@/lib/albumInfo';
+import { getAlbumInfo, knownSpotify, mbSpotifyNow, quickSpotify } from '@/lib/albumInfo';
 
 const searchUrl = (artist: string, title: string) => `spotify:search:${encodeURIComponent(`${artist} ${title}`)}`;
+
+/** Letar upp Spotify-albumen i förväg, ett i taget, så att ▶ oftast kan öppna albumet direkt. */
+export async function prefetchSpotify(list: { artist: string; title: string }[], alive: () => boolean) {
+  for (const a of list) {
+    if (!alive()) return;
+    if (knownSpotify(a.artist, a.title)) continue;
+    const id = await quickSpotify(a.artist, a.title).catch(() => null);
+    if (!id && alive()) await getAlbumInfo(a.artist, a.title, true).catch(() => null);
+  }
+}
 
 export async function resolveSpotifyUrl(artist: string, title: string): Promise<string> {
   const known = knownSpotify(artist, title);
   if (known) return `spotify:album:${known}`;
-  // Två vägar samtidigt: Wikidata direkt (snabb) och den vanliga uppslagningen. Den som hittar först vinner.
+  // Två vägar samtidigt: Wikidata (snabb) och MusicBrainz, före allt annat som väntar i kön. Den som hittar först vinner.
   const first = (ps: Promise<string | null>[]) =>
     new Promise<string | null>((resolve) => {
       let left = ps.length;
@@ -19,9 +29,9 @@ export async function resolveSpotifyUrl(artist: string, title: string): Promise<
           () => --left === 0 && resolve(null),
         ),
       );
-      setTimeout(() => resolve(null), 8000);
+      setTimeout(() => resolve(null), 10000);
     });
-  const id = await first([quickSpotify(artist, title), getAlbumInfo(artist, title, true).then((i) => i.spotifyAlbumId)]);
+  const id = await first([quickSpotify(artist, title), mbSpotifyNow(artist, title)]);
   return id ? `spotify:album:${id}` : searchUrl(artist, title);
 }
 

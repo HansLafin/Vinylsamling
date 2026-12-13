@@ -127,4 +127,6 @@ export interface Settings {
   discogsToken?: string;
   /** När den senaste säkerhetskopian gjordes. */
   lastBackupAt?: string;
+  /** Tips du inte är intresserad av (artist|album). De visas aldrig igen. */
+  dismissedTips?: string[];
 }

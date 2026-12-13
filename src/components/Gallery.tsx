@@ -11,7 +11,7 @@ export interface GalleryItem {
 }
 
 /** Omslagsgalleri: 4 per rad på telefon, fler på bred skärm. */
-export function Gallery({ items, onOpen, onPlay, scrollToId, empty }: { items: GalleryItem[]; onOpen: (v: RecordView) => void; onPlay?: (v: RecordView) => void; scrollToId?: string | null; empty?: string }) {
+export function Gallery({ items, onOpen, onPlay, scrollToId, empty, badge }: { items: GalleryItem[]; onOpen: (v: RecordView) => void; onPlay?: (v: RecordView) => void; scrollToId?: string | null; empty?: string; badge?: (v: RecordView) => string | null }) {
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (!scrollToId) return;
@@ -30,6 +30,7 @@ export function Gallery({ items, onOpen, onPlay, scrollToId, empty }: { items: G
               <span className="vinyl-peek" aria-hidden />
               <Cover release={view.release} />
               {isNew && <span className="new-badge">Ny!</span>}
+              {badge?.(view) && <span className="rate-badge">{badge(view)}</span>}
               {!!friends?.length && (
                 <span className="cell-friends">
                   {friends.slice(0, 3).map((p) => (

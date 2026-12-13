@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { normalize } from './match';
-import { mbFetchBackground as mbFetch } from './mbFetch';
+import { mbFetchBackground as mbFetch, mbFetch as mbFetchNow } from './mbFetch';
 import { jsonp } from './jsonp';
 import { PREVIEW } from './store';
 import { cleanTitle, coverArtArchive, itunes, mbReleaseGroup, mbReleaseGroups, musicbrainzSpotify } from './albumLookup';
@@ -220,6 +220,18 @@ export async function quickSpotify(artist: string, title: string): Promise<strin
     if (hit && /^[A-Za-z0-9]{22}$/.test(hit.sp.value)) {
       rememberSpotify(artist, title, hit.sp.value);
       return hit.sp.value;
+    }
+  }
+  return null;
+}
+
+/** När du trycker ▶: MusicBrainz-utgåvornas Spotify-länkar, före omslag och annat som väntar i kön. */
+export async function mbSpotifyNow(artist: string, title: string): Promise<string | null> {
+  for (const group of (await mbReleaseGroups(mbFetchNow, artist, title)).slice(0, 2)) {
+    const id = await musicbrainzSpotify(mbFetchNow, group);
+    if (id) {
+      rememberSpotify(artist, title, id);
+      return id;
     }
   }
   return null;

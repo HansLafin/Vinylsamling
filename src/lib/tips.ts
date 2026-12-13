@@ -13,8 +13,10 @@ export interface Tip {
   why: string;
 }
 
-const CACHE = 'myvinylworld.tips.v1';
-const k = (a: string, t: string) => normalize(a) + '|' + normalize(t);
+const CACHE = 'myvinylworld.tips.v2';
+/** Fler tips än som visas, så att ett nytt kan ta platsen när du tar bort ett. */
+const POOL = 36;
+export const tipKey = (a: string, t: string) => normalize(a) + '|' + normalize(t);
 
 /** Artistens bästa album: kritikerna först, annars de mest spelade på Deezer. */
 async function bestOf(artist: string): Promise<{ artist: string; albums: { title: string; year: number | null }[] } | null> {
@@ -33,14 +35,14 @@ async function related(artist: string): Promise<string[]> {
 
 /**
  * liked: artister du gett Mycket bra (vikt 2) eller Bra (vikt 1), störst först.
- * owned: album du redan har eller har på önskelistan. bad: artister du bara gett Dålig.
+ * owned: album du redan har, har på önskelistan eller inte är intresserad av. bad: artister du bara gett Dålig.
  */
 export async function makeTips(liked: { artist: string; weight: number }[], owned: Set<string>, bad: Set<string>, onUpdate: (t: Tip[]) => void): Promise<Tip[]> {
   const sig = liked.map((l) => `${normalize(l.artist)}:${l.weight}`).join(',');
   try {
     const c = JSON.parse(localStorage.getItem(CACHE) ?? 'null');
     if (c && c.sig === sig && Date.now() - c.at < 864e5) {
-      const t = (c.tips as Tip[]).filter((x) => !owned.has(k(x.artist, x.title)));
+      const t = (c.tips as Tip[]).filter((x) => !owned.has(tipKey(x.artist, x.title)));
       onUpdate(t);
       return t;
     }
@@ -49,31 +51,31 @@ export async function makeTips(liked: { artist: string; weight: number }[], owne
   const seen = new Set<string>();
   const likedNames = new Set(liked.map((l) => normalize(l.artist)));
   const push = (artist: string, title: string, year: number | null, why: string) => {
-    const key = k(artist, title);
+    const key = tipKey(artist, title);
     if (owned.has(key) || seen.has(key) || bad.has(normalize(artist))) return false;
     seen.add(key);
     tips.push({ artist, title, year, why });
     onUpdate([...tips]);
     return true;
   };
-  for (const l of liked.slice(0, 4)) {
+  for (const l of liked.slice(0, 8)) {
     // Mer av samma artist.
     const b = await bestOf(l.artist);
     let n = 0;
     for (const al of b?.albums ?? []) {
-      if (n >= 2) break;
+      if (n >= (liked.length < 3 ? 5 : 3)) break;
       if (push(b!.artist, al.title, al.year ?? null, `Mer av ${l.artist}, som du gillar`)) n++;
     }
     // Liknande artister.
     const rel = (await related(l.artist).catch(() => [] as string[])).filter((r) => !likedNames.has(normalize(r)) && !bad.has(normalize(r)));
     let m = 0;
     for (const r of rel) {
-      if (m >= 2) break;
+      if (m >= (liked.length < 3 ? 8 : 3)) break;
       const rb = await bestOf(r);
-      const top = rb?.albums.find((al) => !owned.has(k(rb.artist, al.title)));
+      const top = rb?.albums.find((al) => !owned.has(tipKey(rb.artist, al.title)));
       if (top && push(rb!.artist, top.title, top.year ?? null, `Liknar ${l.artist}, som du gillar`)) m++;
     }
-    if (tips.length >= 12) break;
+    if (tips.length >= POOL) break;
   }
   try {
     localStorage.setItem(CACHE, JSON.stringify({ sig, at: Date.now(), tips }));

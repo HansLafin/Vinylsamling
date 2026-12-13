@@ -7,7 +7,6 @@ import { matchReleases, pressingLabel } from '@/lib/match';
 import { MY_RATING_LABEL, type Condition, type EditableField, type MyRating, type RecordView, type Release } from '@/lib/types';
 import { Avatar, CloseButton, Confirm, Cover, Info } from './ui';
 import { useStack } from './stack';
-import { Scene } from './Scene';
 import { SpotifyPlayer } from './SpotifyPlayer';
 import { ValueCard } from './ValueCard';
 
@@ -151,7 +150,6 @@ export function RecordDetail({ recordId, play = false }: { recordId: string; pla
 
   return (
     <div className="page detail">
-      <Scene kind="tonearm" />
       <div className="detail-top">
         <CloseButton onClick={pop} />
       </div>
@@ -166,10 +164,10 @@ export function RecordDetail({ recordId, play = false }: { recordId: string; pla
 
       {isMine && <FetchCover key={r.artist + '|' + r.title} recordId={rec.id} artist={r.artist} title={r.title} cover={r.coverUrl ?? null} />}
 
-      {rec.status === 'owned' && (
+      {(rec.status === 'owned' || rec.status === 'wanted') && (
         <section className="card my-rating">
           <h2>
-            Mitt betyg <Info text="Vad tycker du om musiken? Ditt betyg används för Tips för dig i samlingen, och du kan sortera samlingen på det." />
+            Mitt betyg <Info text="Vad tycker du om musiken? Ditt betyg används för Tips. Du kan sortera både samlingen och önskelistan på det: välj Sortera: Mitt betyg i rutan under sökrutan." />
           </h2>
           <div className="rate-btns">
             {(['mycket_bra', 'bra', 'dalig'] as MyRating[]).map((k) => (

@@ -8,8 +8,7 @@ import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
 import { albumPrice, artistCandidates, type AlbumPrice, discogsBest, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
 import { DiscogsError } from '@/lib/discogs';
-import { SpotifyButton } from './SpotifyButton';
-import { Scene } from './Scene';
+import { SpotifyButton, prefetchSpotify } from './SpotifyButton';
 import type { Profile } from '@/lib/types';
 import { Avatar, CloseButton, Cover, Info } from './ui';
 import { useAppUi } from './appui';
@@ -123,6 +122,18 @@ export function SokTab() {
   const [suggestKind, setSuggestKind] = useState<'best' | 'lp'>('lp');
   const seq = useRef(0);
   const token = data.settings?.discogsToken;
+  // Letar upp Spotify-albumen för de översta träffarna i förväg, så att ▶ oftast öppnar albumet direkt.
+  const preSig = [...(best?.albums ?? []).slice(0, 6), ...(res?.albums ?? []).slice(0, 6)].map((a) => `${a.artist}|${a.title}`).join('~');
+  useEffect(() => {
+    if (!preSig) return;
+    let live = true;
+    const list = preSig.split('~').map((x) => ({ artist: x.split('|')[0], title: x.split('|')[1] }));
+    const t = setTimeout(() => prefetchSpotify(list, () => live), 1500);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [preSig]);
 
   // Vad jag och vännerna redan har, per artist + titel.
   const mine = useMemo(() => {
@@ -427,7 +438,6 @@ export function SokTab() {
 
   return (
     <div className="page">
-      <Scene kind="crate" />
       <h1 className="tab-title">Sök</h1>
       <section className="card search-card">
         <h2>

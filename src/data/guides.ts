@@ -6,6 +6,45 @@ export interface Guide {
 
 export const GUIDES: Guide[] = [
   {
+    title: 'Så fungerar appen',
+    paragraphs: [
+      'Samlingen: dina skivor. Överst väljer du Äger, Önskelista eller Tips. Tryck på ett omslag för att öppna skivan. Du kan sortera, filtrera och söka.',
+      'Fota skiva: lägg in en ny skiva. Appen guidar dig foto för foto.',
+      'Sök: leta upp en artist eller ett album, se artistens bästa album, priser och var du kan köpa skivan.',
+      'Butiker: skivbutiker nära dig på en karta, med öppettider.',
+      'Guider: den här sidan.',
+      'Min profil: tryck på din bild uppe till vänster. Där finns ditt namn, din bild, säkerhetskopia och Discogs-nyckeln för priser.',
+    ],
+  },
+  {
+    title: 'Mitt betyg och Tips för dig',
+    paragraphs: [
+      'Öppna en skiva i samlingen eller på önskelistan. Under Mitt betyg trycker du Mycket bra, Bra eller Dålig. Det är ditt eget betyg av musiken.',
+      'Under Tips i Samlingen får du förslag på skivor du kan gilla, utifrån ditt betyg. Det är fler album av artister du gillar, där kritikernas bästa kommer först, och album av liknande artister.',
+      'Tryck på ett tips. Då kan du lägga det på önskelistan, lyssna i Spotify eller leta efter skivan att köpa.',
+      'Vill du inte ha ett tips trycker du Inte intresserad. Har du redan skivan men inte lagt in den, trycker du Har den redan. I båda fallen försvinner tipset för alltid och ett nytt kommer i stället. Skivan läggs inte in i samlingen, den fotar du själv.',
+      'Skivor du redan har och artister du gett Dålig visas aldrig som tips.',
+      'Du kan sortera både Äger och Önskelista efter ditt betyg. Tryck på rutan under sökrutan, där det står Sortera, och välj Sortera: Mitt betyg. Då står betyget på varje omslag. Delar du listan via SMS kommer skivorna i samma ordning.',
+    ],
+  },
+  {
+    title: 'Sök efter skivor',
+    paragraphs: [
+      'Skriv en artist, ett album eller båda. Appen klarar felstavningar, till exempel Kizz blir KISS.',
+      'Söker du på en artist visas artistens bästa album först. Kritikernas betyg visas med en stjärna när det finns.',
+      'Tryck på ett album för att se pris och var du kan köpa det. Där finns också Jag äger den och Lägg till i önskelistan.',
+      'Tryck ▶ för att öppna albumet i Spotify.',
+    ],
+  },
+  {
+    title: 'Lyssna i Spotify',
+    paragraphs: [
+      'I samlingen kan du spela en skiva direkt på skivans sida.',
+      'I Sök och Tips öppnar ▶ albumet i Spotify-appen. Första gången för ett album letar appen upp det, det kan ta några sekunder.',
+      'Appen letar alltid efter exakt rätt album. Hittar den inte albumet öppnas en sökning i Spotify i stället, och då väljer du albumet där.',
+    ],
+  },
+  {
     title: 'Det här behövs för att värdera en skiva',
     paragraphs: [
       'Samma album finns ofta i många utgåvor: olika länder, år och skivbolag. Det är utgåvan och skicket som avgör värdet. De här uppgifterna räcker för att hitta exakt rätt utgåva:',
@@ -48,9 +87,18 @@ export const GUIDES: Guide[] = [
   {
     title: 'Fotografera en skiva',
     paragraphs: [
-      'Fota streckkoden på baksidan, så letar appen upp skivan och fyller i uppgifterna. Kontrollera sedan katalognummer, skivbolag och land mot din skiva.',
-      'Saknar skivan streckkod, skriv in uppgifterna manuellt. Under Fota skiva står var på skivan du hittar varje uppgift.',
+      'Tryck Fota skiva. Appen guidar dig ett foto i taget. Den börjar med streckkoden och ber bara om fler foton, som etiketten, matrisnumret eller omslaget, när den behöver dem. Du kan hoppa över ett foto.',
+      'Med streckkoden letar appen upp skivan och fyller i uppgifterna. Kontrollera sedan katalognummer, skivbolag och land mot din skiva.',
+      'Saknar skivan streckkod trycker du Skivan har ingen streckkod. Då fotar du etiketten i stället, eller skriver in uppgifterna själv.',
+      'Under Skick kan du skriva en kommentar, till exempel lite knaster på sida A. Den syns som Anteckning på skivans sida och kan ändras där.',
       'Matrisnumret läser du lättast direkt på skivan i snett ljus, se guiden om deadwax.',
+    ],
+  },
+  {
+    title: 'Omslag',
+    paragraphs: [
+      'Appen hämtar alltid ett riktigt omslag när det går, även om du fotat skivan själv. Ditt eget foto används bara om inget omslag hittas.',
+      'Saknas omslaget, öppna skivan och tryck den gröna knappen Hämta omslag. Appen säger om den hittade något.',
     ],
   },
   {
@@ -92,15 +140,16 @@ export const GUIDES: Guide[] = [
   {
     title: 'Dela samlingen och önskelistan',
     paragraphs: [
-      'Både under Samling och under Önskelista finns Dela via SMS. Den skickar artist, titel och år för hela listan, aldrig värden eller anteckningar.',
+      'Både under Äger och under Önskelista finns Dela via SMS. Den skickar en länk till en enkel sida med omslag, album och artist för hela listan, i samma ordning som du sorterat. Det står i meddelandet hur listan är sorterad. Värden och anteckningar skickas aldrig.',
+      'Den som får länken kan trycka på ett omslag för att leta upp albumet i Spotify.',
       'En kompis kan öppna samma webbadress och få en helt egen, tom samling. Era samlingar är helt oberoende av varandra.',
     ],
   },
   {
     title: 'Vad appen sparar',
     paragraphs: [
-      'Allt du skriver in sparas bara i telefonen: ditt namn, din hemort, dina skivor, skick, värden och prishistorik, och din Discogs-nyckel om du lagt in en.',
-      'Appen hämtar uppgifter från MusicBrainz (sökning och streckkoder), Apple (omslag), Spotify (spelaren), Odesli (Spotify-länkar), OpenStreetMap (butiker och karta), Discogs (priser, med din nyckel) och ECB (växelkurser). Inget säljs vidare och appen har ingen reklam.',
+      'Allt du skriver in sparas bara i telefonen: ditt namn, din bild, dina skivor, skick, anteckningar, ditt betyg, värden och prishistorik, tips du tagit bort, och din Discogs-nyckel om du lagt in en.',
+      'Appen hämtar uppgifter från MusicBrainz (sökning och streckkoder), Wikidata (kritikernas betyg och Spotify-album), Apple och Deezer (omslag och album), Spotify (spelaren), OpenStreetMap (butiker och karta), Discogs (priser, med din nyckel) och ECB (växelkurser). Inget säljs vidare och appen har ingen reklam.',
     ],
   },
   {

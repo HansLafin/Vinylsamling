@@ -4,11 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, visibleRecords } from '@/lib/selectors';
 import { activeKeys, applyFilters, countFor, filterLabel, searchList, sortList, SORT_LABEL, VALUE_LABEL, type FilterKey, type Filters, type SortKey } from '@/lib/filters';
-import type { Profile, RecordView } from '@/lib/types';
+import { MY_RATING_LABEL, type Profile, type RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
 import { TipsCard } from './Tips';
-import { Scene } from './Scene';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
 import { exampleStart } from '@/data/testdata';
@@ -64,13 +63,13 @@ export function CollectionTab() {
     let live = true;
     setPrepared(null);
     const t = setTimeout(() => {
-      prepareListShare(me.name, base, seg).then((p) => live && setPrepared(p), () => {});
+      prepareListShare(me.name, base, seg, sort).then((p) => live && setPrepared(p), () => {});
     }, 300);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [seg, base, me.name]);
+  }, [seg, base, me.name, sort]);
   const shareText = useMemo(() => listText(me.name, base, seg), [seg, me.name, base]);
   const keys = activeKeys(filters);
   const removeFilter = (k: FilterKey) => setFilters((f) => ({ ...f, [k]: undefined }));
@@ -83,7 +82,6 @@ export function CollectionTab() {
 
   return (
     <div className="page">
-      <Scene kind={view === 'tips' ? 'headphones' : view === 'wanted' ? 'stack' : 'shelf'} />
       <ProfileRow />
       {data.records.length === 0 && <Welcome />}
       <Segmented
@@ -119,7 +117,7 @@ export function CollectionTab() {
           <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sortera">
             {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
               <option key={k} value={k}>
-                {SORT_LABEL[k]}
+                Sortera: {SORT_LABEL[k]}
               </option>
             ))}
           </select>
@@ -155,7 +153,7 @@ export function CollectionTab() {
                 }
                 setSharing(true);
                 try {
-                  setPrepared(await prepareListShare(me.name, base, seg));
+                  setPrepared(await prepareListShare(me.name, base, seg, sort));
                 } finally {
                   setSharing(false);
                 }
@@ -163,11 +161,11 @@ export function CollectionTab() {
             >
               {sharing ? 'Gör länken …' : 'Dela via SMS'}
             </button>
-            <Info text={`Skickar en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, album och artist. Listan ligger i själva länken, så den räcker för tusentals skivor. Värden och anteckningar skickas aldrig.`} />
+            <Info text={`Skickar en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, album och artist, i samma ordning som du sorterat. Listan ligger i själva länken, så den räcker för tusentals skivor. Värden och anteckningar skickas aldrig.`} />
           </span>
       </div>
 
-      <Gallery items={items} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
+      <Gallery items={items} badge={sort === 'mine' ? (v) => (v.record.myRating ? MY_RATING_LABEL[v.record.myRating] : null) : undefined} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
         </>
       )}
 

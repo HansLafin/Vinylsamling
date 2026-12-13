@@ -25,6 +25,7 @@ export default function SharedView() {
       {list && list !== 'fel' && (
         <>
           <h1>{list.who}</h1>
+          {list.order && <p className="muted small">{list.order}</p>}
           <ul className="shared-grid">
             {list.items.slice(0, shown).map((it, i) => (
               <li key={i}>
