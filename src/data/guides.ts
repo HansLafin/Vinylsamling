@@ -24,6 +24,7 @@ export const GUIDES: Guide[] = [
       'Tryck på ett tips. Då kan du lägga det på önskelistan, lyssna i Spotify eller leta efter skivan att köpa. När du lagt det på önskelistan kan du sätta ditt betyg direkt, eller hoppa över.',
       'Vill du inte ha ett tips trycker du Inte intresserad. Har du redan skivan men inte lagt in den, trycker du Har den redan. I båda fallen försvinner tipset för alltid och ett nytt kommer i stället. Skivan läggs inte in i samlingen, den fotar du själv.',
       'Skivor du redan har och artister du gett Dålig visas aldrig som tips.',
+      'Hitta liknande: överst i Tips kan du skriva en artist eller ett album, till exempel Pet Shop Boys eller Introspective, och trycka Sök. Då får du det bästa albumet från tolv artister som liknar den. Felstavning går bra. Tryck på ett förslag för samma knappar som för tipsen. Tryck Rensa, visa mina tips för att komma tillbaka.',
       'Önskelistan är sorterad efter ditt betyg, bäst först. Du kan sortera Äger på samma sätt: tryck på rutan under sökrutan, där det står Sortera, och välj Sortera: Mitt betyg. Appen kommer ihåg vad du valt. På önskelistan står betyget alltid på omslagen. I Äger ser du betyget när du öppnar skivan. Delar du listan via SMS kommer skivorna i samma ordning.',
     ],
   },
