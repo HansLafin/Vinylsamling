@@ -55,7 +55,10 @@ function hash(s: string) {
 }
 
 export function Cover({ release, size }: { release: Pick<Release, 'artist' | 'title' | 'coverUrl'>; size?: number }) {
-  const { coverUrl } = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl });
+  // Ett eget foto (sparat i telefonen) är bara en reserv: finns det riktiga omslaget visas det i stället.
+  const ownPhoto = release.coverUrl?.startsWith('data:') ? release.coverUrl : null;
+  const found = useAlbumInfo(release.artist, release.title, { coverUrl: ownPhoto ? null : release.coverUrl });
+  const coverUrl = ownPhoto ? found.coverUrl || ownPhoto : found.coverUrl;
   const [broken, setBroken] = useState(false);
   if (coverUrl && !broken)
     return <img className="cover" src={coverUrl} alt={`${release.artist} – ${release.title}`} loading="lazy" decoding="async" onError={() => setBroken(true)} style={size ? { width: size } : undefined} />;
