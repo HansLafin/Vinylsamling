@@ -122,6 +122,21 @@ export function SokTab() {
   const [suggestKind, setSuggestKind] = useState<'best' | 'lp'>('lp');
   const seq = useRef(0);
   const token = data.settings?.discogsToken;
+  // Tömmer båda sökrutorna och alla träffar. En sökning som pågår räknas inte längre.
+  const clearAll = () => {
+    seq.current++;
+    setQ('');
+    setQa('');
+    setPick(null);
+    setRes(null);
+    setBest(null);
+    setLoading(false);
+    setError(null);
+    setOpen(null);
+    setVinyl(null);
+    setLastQ('');
+    setSuggest(null);
+  };
   // Letar upp Spotify-albumen för de översta träffarna i förväg, så att ▶ oftast öppnar albumet direkt.
   const preSig = [...(best?.albums ?? []).slice(0, 6), ...(res?.albums ?? []).slice(0, 6)].map((a) => `${a.artist}|${a.title}`).join('~');
   useEffect(() => {
@@ -477,6 +492,11 @@ export function SokTab() {
             </button>
           </form>
         </div>
+        {(q || qa || res || best || pick || error || suggest || vinyl || loading) && (
+          <button type="button" className="btn btn-green btn-clear-search" onClick={clearAll}>
+            ✕ Rensa sökning
+          </button>
+        )}
       </section>
 
       {loading && <p className="status-box">Söker …</p>}
