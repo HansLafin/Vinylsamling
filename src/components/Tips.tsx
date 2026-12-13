@@ -7,6 +7,7 @@ import { normalize } from '@/lib/match';
 import { SpotifyButton, prefetchSpotify } from './SpotifyButton';
 import { makeTips, tipKey, type Tip } from '@/lib/tips';
 import { Cover, Info, scrollInView } from './ui';
+import { MY_RATING_LABEL, type MyRating } from '@/lib/types';
 
 const key = tipKey;
 /** Så många tips visas åt gången. */
@@ -37,7 +38,11 @@ export function TipsCard() {
   const dismissed = useMemo(() => new Set(data.settings?.dismissedTips ?? []), [data.settings?.dismissedTips]);
   const sig = liked.map((l) => l.artist + l.weight).join(',');
   const [tips, setTips] = useState<Tip[] | null>(null);
-  const [added, setAdded] = useState<Set<string>>(new Set());
+  const tipsRef = useRef<Tip[] | null>(null);
+  tipsRef.current = tips;
+  // Tips du lagt på önskelistan nu: tipsets nyckel → skivans id.
+  const [added, setAdded] = useState<Map<string, string>>(new Map());
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -46,17 +51,24 @@ export function TipsCard() {
     if (picked) scrollInView(pickRef.current);
   }, [picked]);
 
+  // En körning åt gången. Den stoppas bara när du lämnar Tips, eller om alla betyg tas bort.
+  const run = useRef(0);
+  useEffect(() => () => void run.current++, []);
   useEffect(() => {
-    if (!liked.length) return setTips(null);
-    let live = true;
+    if (!liked.length) {
+      run.current++;
+      return setTips(null);
+    }
+    // Ändrar du ett betyg medan tipsen visas (till exempel på ett tips du just lagt på önskelistan)
+    // blandas listan inte om. Nya tips räknas fram nästa gång du öppnar Tips.
+    if (tipsRef.current !== null) return;
+    const me = ++run.current;
+    const live = () => run.current === me;
     setTips([]);
     setDone(false);
-    makeTips(liked, new Set([...owned, ...dismissed]), bad, (t) => live && setTips(t))
-      .catch(() => live && setTips((t) => t ?? []))
-      .finally(() => live && setDone(true));
-    return () => {
-      live = false;
-    };
+    makeTips(liked, new Set([...owned, ...dismissed]), bad, (t) => live() && setTips(t))
+      .catch(() => live() && setTips((t) => t ?? []))
+      .finally(() => live() && setDone(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
@@ -85,8 +97,9 @@ export function TipsCard() {
   }
 
   const want = (t: Tip) => {
-    dispatch({ type: 'addRecord', id: uid(), status: 'wanted', condition: 'inte_bedomt', release: { artist: t.artist, title: t.title, year: t.year } });
-    setAdded((s) => new Set(s).add(key(t.artist, t.title)));
+    const id = uid();
+    dispatch({ type: 'addRecord', id, status: 'wanted', condition: 'inte_bedomt', release: { artist: t.artist, title: t.title, year: t.year } });
+    setAdded((s) => new Map(s).set(key(t.artist, t.title), id));
   };
 
   const list = (tips ?? [])
@@ -136,6 +149,28 @@ export function TipsCard() {
               ✕ Inte intresserad
             </button>
           </div>
+          {picked && added.has(picked) && (() => {
+            const recId = added.get(picked)!;
+            const cur = data.records.find((r) => r.id === recId)?.myRating ?? null;
+            if (skipped.has(picked) && !cur) return null;
+            return (
+              <div className="tip-rate">
+                <span className="muted small">{cur ? `✓ Ditt betyg: ${MY_RATING_LABEL[cur]}` : 'Vill du sätta ditt betyg?'}</span>
+                <div className="rate-btns">
+                  {(['mycket_bra', 'bra', 'dalig'] as MyRating[]).map((k) => (
+                    <button key={k} type="button" className={'btn btn-sm ' + (cur === k ? 'btn-green' : 'btn-dark')} aria-pressed={cur === k} onClick={() => dispatch({ type: 'setMyRating', id: recId, rating: cur === k ? null : k })}>
+                      {MY_RATING_LABEL[k]}
+                    </button>
+                  ))}
+                </div>
+                {!cur && (
+                  <button type="button" className="link" onClick={() => setSkipped((s) => new Set(s).add(picked))}>
+                    Hoppa över
+                  </button>
+                )}
+              </div>
+            );
+          })()}
         </section>
       )}
       {tips && list.length === 0 && <p className="status-box">{done ? 'Inga fler tips just nu. Ge fler skivor betyg, så kommer nya.' : 'Letar efter tips …'}</p>}
