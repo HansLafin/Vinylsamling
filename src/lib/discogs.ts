@@ -127,3 +127,9 @@ export async function toSek(f: Fetch, value: number, currency: string): Promise<
   }
   return { sek: value * c.rate, rateDate: c.date };
 }
+
+/** Kontrollera nyckeln: Discogs svarar med användarnamnet om den fungerar. */
+export async function checkToken(f: Fetch, token: string): Promise<string> {
+  const d = await get<{ username?: string }>(f, '/oauth/identity', token);
+  return d.username ?? 'okänd';
+}
