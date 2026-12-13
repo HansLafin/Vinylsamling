@@ -124,7 +124,7 @@ export function SpotifyPlayer({ release }: { release: Release }) {
     <section className="card">
       <h2>
         Lyssna på Spotify{' '}
-        <Info text="Spela i Spotify öppnar Spotify-appen på albumet, med hela låtar. Provlyssna spelar här i appen, men utan inloggning på Spotify i Safari bara 30 sekunder per låt." />
+        <Info text="Spela här spelar skivan inne i appen. På iPhone tillåter Spotify bara 30 sekunder per låt i andra appar och webbsidor. Hela albumet i Spotify öppnar Spotify-appen på skivan, där du trycker play." />
       </h2>
       {open && (
         <div className={'player' + (playing ? ' playing' : '')}>
@@ -145,22 +145,27 @@ export function SpotifyPlayer({ release }: { release: Release }) {
         </div>
       )}
       <div className={'embed-host' + (open ? ' show' : '')} ref={host} />
+      {open && (
+        <p className="muted small">
+          På iPhone spelar Spotify oftast bara 30 sekunder per låt här. <a href={appUrl}>Hela albumet i Spotify</a>
+        </p>
+      )}
       {!open && (
         <div className="row-btns">
-          <a className="btn btn-green" href={appUrl}>
-            ▶ Spela i Spotify
-          </a>
-          {canPlay && (
-            <button type="button" className="btn btn-dark" onClick={play}>
-              Provlyssna här
+          {canPlay ? (
+            <button type="button" className="btn btn-green" onClick={play}>
+              ▶ Spela här
             </button>
-          )}
+          ) : null}
+          <a className={'btn ' + (canPlay ? 'btn-dark' : 'btn-green')} href={appUrl}>
+            Hela albumet i Spotify
+          </a>
         </div>
       )}
       {PREVIEW && <p className="muted small">Spelaren fungerar i den riktiga appen, inte i förhandsvisningen.</p>}
       {!PREVIEW && !done && <p className="muted small">Letar efter albumet på Spotify …</p>}
       {notFound && <p className="muted small">Albumet hittades inte direkt. Knappen söker efter det i Spotify-appen.</p>}
-      {failed && <p className="muted small">Provlyssningen kunde inte laddas. Spela i Spotify fungerar ändå.</p>}
+      {failed && <p className="muted small">Spelaren kunde inte laddas. Hela albumet i Spotify fungerar ändå.</p>}
     </section>
   );
 }

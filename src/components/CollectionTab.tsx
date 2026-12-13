@@ -9,6 +9,7 @@ import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
+import { exampleStart } from '@/data/testdata';
 
 export function ProfileRow() {
   const { me } = useStore();
@@ -179,7 +180,7 @@ function FilterSheet({ list, filters, onPick, onClose }: { list: RecordView[]; f
         </div>
         <h3>Artist</h3>
         <div className="chips">{artists.map((a) => <Opt key={a} k="artist" v={a} label={a} />)}</div>
-        <h3>Pressningsland</h3>
+        <h3>Utgivningsland</h3>
         <div className="chips">{countries.map((c) => <Opt key={c} k="country" v={c} label={c} />)}</div>
         <h3>År</h3>
         <div className="chips">{decades.map((d) => <Opt key={d} k="decade" v={d} label={`${d}-tal`} />)}</div>
@@ -240,7 +241,7 @@ function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: Reco
 
 /** Visas när samlingen är tom: första steget, och engångsflytten av Hans skivor. */
 function Welcome() {
-  const { me, dispatch } = useStore();
+  const { data, me, dispatch } = useStore();
   const { setTab } = useAppUi();
   return (
     <section className="card welcome">
@@ -258,13 +259,10 @@ function Welcome() {
           Sök album
         </button>
       </div>
-      <button
-        type="button"
-        className="textlink"
-        onClick={() => import('@/data/testdata').then(({ hansStart }) => dispatch({ type: 'restore', data: hansStart() }))}
-      >
-        Hans: hämta dina 9 skivor från förra versionen
+      <button type="button" className="btn btn-dark btn-block" onClick={() => dispatch({ type: 'restore', data: exampleStart(data) })}>
+        Visa med exempelskivor
       </button>
+      <p className="muted small">Vill du börja om senare: Min profil, sedan Radera allt i telefonen. Eller ta bort en skiva i taget.</p>
     </section>
   );
 }
