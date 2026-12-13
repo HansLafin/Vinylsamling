@@ -130,7 +130,7 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   padding: 8px 0; background: linear-gradient(var(--bg) 80%, #07080700);
 }
 .search { position: relative; }
-.search input, .inline-form input, .erow input, .erow select, .cond-edit input, .finput input {
+.search input, .search-row input, .inline-form input, .erow input, .erow select, .cond-edit input, .finput input {
   width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; min-height: 40px;
 }
 .search input { padding-right: 36px; }
@@ -351,3 +351,11 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .player-row .needle { font-size: 15px; }
 .open-album { margin-top: 12px; display: inline-flex; }
 .paste-box { margin-top: 10px; display: grid; gap: 8px; }
+.search-card { display: grid; gap: 12px; }
+.subcard { background: #0a0c0b; border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+.subcard h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 6px; }
+.search-row { display: flex; gap: 8px; }
+.search-row input { flex: 1; min-width: 0; }
+.search-row .btn { flex: none; }
+.search-row input { border-radius: 14px; }
+.version { text-align: center; margin: 8px 0 24px; }

@@ -1,4 +1,5 @@
 'use client';
+import { mbFetch } from '@/lib/mbFetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
@@ -31,6 +32,8 @@ export function SokTab() {
   const { data, me, dispatch } = useStore();
   const { setTab, announceAdded } = useAppUi();
   const [q, setQ] = useState('');
+  const [qa, setQa] = useState('');
+  const [pick, setPick] = useState<SearchArtist[] | null>(null);
   const [res, setRes] = useState<Result | null>(null);
   const [best, setBest] = useState<Best | null>(null);
   const [loading, setLoading] = useState(false);
@@ -80,35 +83,43 @@ export function SokTab() {
     }
   };
 
-  // Sök en stund efter att man slutat skriva, inte för varje bokstav.
-  useEffect(() => {
-    const t = q.trim();
-    if (t.length < 2) {
-      seq.current++;
-      setRes(null);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-    if (PREVIEW) {
-      setError('Sökningen fungerar i den riktiga appen, inte i förhandsvisningen.');
-      return;
-    }
-    const h = setTimeout(() => run(() => searchAll((u, i) => fetch(u, i), t), (d) => setRes(d as Result)), 700);
-    return () => clearTimeout(h);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
-
-  const clear = () => {
-    setQ('');
-    setRes(null);
-    setBest(null);
-    setOpen(null);
+  const offline = () => {
+    if (!PREVIEW) return false;
+    setError('Sökningen fungerar i den riktiga appen, inte i förhandsvisningen.');
+    return true;
   };
+
+  // Sök LP-utgåvor: artist och/eller album.
+  const searchAlbums = () => {
+    const t = q.trim();
+    if (t.length < 2 || offline()) return;
+    setBest(null);
+    setPick(null);
+    run(() => searchAll(mbFetch, t), (d) => setRes(d as Result));
+  };
+
+  // Artistens bästa album: hitta artisten, välj själv om flera heter likadant.
+  const searchBest = () => {
+    const t = qa.trim();
+    if (t.length < 2 || offline()) return;
+    setRes(null);
+    setPick(null);
+    run(
+      () => searchAll(mbFetch, t),
+      (d) => {
+        const artists = (d as Result).artists;
+        const exact = artists.filter((a) => normalize(a.name) === normalize(t));
+        if (exact.length === 1 || (artists.length === 1 && !exact.length)) showBest(exact[0] ?? artists[0]);
+        else if (artists.length) setPick(exact.length ? exact : artists);
+        else setError('Ingen artist med det namnet hittades. Prova att stava på ett annat sätt.');
+      },
+    );
+  };
+
   const showBest = (a: SearchArtist) => {
     setBest({ artist: a.name, albums: [] });
     setOpen(null);
-    run(() => bestAlbums((u, i) => fetch(u, i), a.mbid), (d) => setBest(d as Best));
+    run(() => bestAlbums(mbFetch, a.mbid), (d) => setBest(d as Best));
   };
 
   const add = (al: SearchAlbum, status: 'owned' | 'wanted') => {
@@ -183,33 +194,62 @@ export function SokTab() {
   return (
     <div className="page">
       <h1 className="tab-title">Sök</h1>
-      <div className="search">
-        <input
-          type="search"
-          inputMode="search"
-          enterKeyHint="search"
-          placeholder="Artist eller album"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setBest(null);
-          }}
-          aria-label="Sök artist eller album"
-        />
-        {q && (
-          <button type="button" className="clear" aria-label="Rensa sökningen" onClick={clear}>
-            ✕
-          </button>
-        )}
-      </div>
-      <p className="muted small">
-        Sök på artist eller album. Svaren kommer från MusicBrainz, en öppen musikdatabas.{' '}
-        <Info text="Tryck på ett album för att lägga till det eller leta efter det hos Tradera, Blocket och Discogs. Tryck på en artist för att se artistens bästa album enligt betyg från MusicBrainz användare." />
-      </p>
+      <section className="card search-card">
+        <h2>
+          Sök skivor på nätet <Info text="Svaren kommer från MusicBrainz, en öppen musikdatabas. Tryck på ett album för att lägga till det i samlingen eller önskelistan, eller leta efter det hos Tradera, Blocket och Discogs." />
+        </h2>
+        <div className="subcard">
+          <h3>
+            Artistens bästa album <Info text="Visar artistens studioalbum sorterade efter betyg från MusicBrainz användare. Album med få röster räknas försiktigt." />
+          </h3>
+          <form
+            className="search-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchBest();
+            }}
+          >
+            <input type="search" inputMode="search" enterKeyHint="search" placeholder="Artist" value={qa} onChange={(e) => setQa(e.target.value)} aria-label="Artist" />
+            <button type="submit" className="btn btn-green" disabled={qa.trim().length < 2 || loading}>
+              Visa bästa album
+            </button>
+          </form>
+        </div>
+        <div className="subcard">
+          <h3>
+            Sök LP-utgåvor på nätet <Info text="Skriv artist, album eller båda. Du får album som finns på vinyl-LP, med år och typ." />
+          </h3>
+          <form
+            className="search-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchAlbums();
+            }}
+          >
+            <input type="search" inputMode="search" enterKeyHint="search" placeholder="Artist och/eller album" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Artist och/eller album" />
+            <button type="submit" className="btn btn-green" disabled={q.trim().length < 2 || loading}>
+              Sök
+            </button>
+          </form>
+        </div>
+      </section>
 
       {loading && <p className="status-box">Söker …</p>}
       {error && <p className="status-box">{error}</p>}
 
+      {pick && !best && (
+        <section className="card">
+          <h2>Vilken artist menar du?</h2>
+          <div className="chips">
+            {pick.map((a) => (
+              <button key={a.mbid} type="button" className="chip on" onClick={() => showBest(a)}>
+                {a.name}
+                {a.info ? ` (${a.info})` : ''}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {best ? (
         <section className="card">
           <div className="sheet-head">

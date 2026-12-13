@@ -1,4 +1,5 @@
 'use client';
+import { mbFetch } from '@/lib/mbFetch';
 import { useEffect, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER } from '@/lib/selectors';
@@ -65,7 +66,7 @@ export function FotaTab() {
     setMsg(null);
     setHits(null);
     try {
-      const found = await lookupBarcode((u, i) => fetch(u, i), c);
+      const found = await lookupBarcode(mbFetch, c);
       if (!found.length) {
         setMsg(`Streckkoden ${c} finns inte i musikdatabasen. Skriv in skivan manuellt, så sparas streckkoden med.`);
         setVals((v) => ({ ...v, barcode: c }));
