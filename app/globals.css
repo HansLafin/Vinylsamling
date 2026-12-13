@@ -405,7 +405,7 @@ a.srow-main { color: inherit; text-decoration: none; }
 /* Lyssna-knapp på varje rad och omslag */
 .srow-head { display: flex; align-items: center; }
 .srow-head .srow-main { flex: 1; min-width: 0; }
-.play-round { flex: none; width: 44px; height: 44px; margin-right: 10px; border-radius: 50%; border: 0; background: var(--green); color: #04130a; font-size: 16px; display: grid; place-items: center; box-shadow: 0 0 14px #1db95455; cursor: pointer; }
+.play-round { text-decoration: none; flex: none; width: 44px; height: 44px; margin-right: 10px; border-radius: 50%; border: 0; background: var(--green); color: #04130a; font-size: 16px; display: grid; place-items: center; box-shadow: 0 0 14px #1db95455; cursor: pointer; }
 .shared-item { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .play-round.on-cover { position: absolute; right: 8px; bottom: 8px; margin: 0; width: 38px; height: 38px; }
 .shared-grid li.wide { grid-column: 1 / -1; }

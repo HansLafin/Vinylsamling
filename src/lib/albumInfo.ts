@@ -198,6 +198,12 @@ export function knownCover(artist: string, title: string): string | null {
   return mem.get(keyFor(artist, title))?.coverUrl ?? null;
 }
 
+/** Spotify-albumet om appen redan känner till det, annars null. */
+export function knownSpotify(artist: string, title: string): string | null {
+  loadCache();
+  return mem.get(keyFor(artist, title))?.spotifyAlbumId ?? null;
+}
+
 export function rememberSpotify(artist: string, title: string, id: string) {
   loadCache();
   const k = keyFor(artist, title);
