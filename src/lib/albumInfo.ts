@@ -32,7 +32,7 @@ function loadCache() {
     const raw = localStorage.getItem(KEY);
     if (raw)
       for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, Entry>))
-        if (v && (v.coverUrl || v.spotifyAlbumId)) mem.set(k, { ...v, looked: true });
+        if (v && (v.coverUrl || v.spotifyAlbumId)) mem.set(k, { ...v, looked: !!v.coverUrl });
   } catch {}
 }
 function saveCache() {
