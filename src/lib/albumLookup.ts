@@ -80,20 +80,30 @@ async function odesliSpotify(f: Fetch, itunesUrl: string): Promise<string | null
   return spotifyIdFromUrl(data.linksByPlatform?.spotify?.url);
 }
 
-type ReleaseGroup = { id: string; title: string; score?: number; 'artist-credit'?: { name: string }[] };
+type ReleaseGroup = { id: string; title: string; score?: number; 'primary-type'?: string; 'secondary-types'?: string[]; 'artist-credit'?: { name: string }[] };
 const mbHeaders = () => ({ ...uaHeaders(), Accept: 'application/json' });
 
-export async function mbReleaseGroup(f: Fetch, artist: string, title: string): Promise<ReleaseGroup | null> {
+const sameArtist = (a: string, b: string) => {
+  const x = normalize(a).replace(/\band\b/g, ' ').replace(/\s+/g, ' ');
+  const y = normalize(b).replace(/\band\b/g, ' ').replace(/\s+/g, ' ');
+  return x === y || x.includes(y) || y.includes(x);
+};
+
+/** Albumet i MusicBrainz. Vanliga album före singlar och samlingar med samma namn. */
+export async function mbReleaseGroups(f: Fetch, artist: string, title: string): Promise<ReleaseGroup[]> {
   const q = encodeURIComponent(`releasegroup:"${cleanTitle(title)}" AND artist:"${artist}"`);
-  const res = await f(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=5`, { headers: mbHeaders() });
-  if (!res.ok) return null;
+  const res = await f(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=10`, { headers: mbHeaders() });
+  if (!res.ok) return [];
   const data = (await res.json()) as { 'release-groups'?: ReleaseGroup[] };
-  return (
-    (data['release-groups'] ?? []).find(
-      (g) => (g.score ?? 0) >= 90 && normalize(cleanTitle(g.title)) === normalize(cleanTitle(title)) &&
-        (g['artist-credit'] ?? []).some((c) => normalize(c.name) === normalize(artist)),
-    ) ?? null
-  );
+  const nt = normalize(cleanTitle(title));
+  const rank = (g: ReleaseGroup) => (g['primary-type'] === 'Album' ? 0 : g['primary-type'] === 'EP' ? 1 : 2) + (g['secondary-types']?.length ? 2 : 0);
+  return (data['release-groups'] ?? [])
+    .filter((g) => (g.score ?? 0) >= 85 && normalize(cleanTitle(g.title)) === nt && (g['artist-credit'] ?? []).some((c) => sameArtist(c.name, artist)))
+    .sort((a, b) => rank(a) - rank(b));
+}
+
+export async function mbReleaseGroup(f: Fetch, artist: string, title: string): Promise<ReleaseGroup | null> {
+  return (await mbReleaseGroups(f, artist, title))[0] ?? null;
 }
 
 export async function coverArtArchive(f: Fetch, group: ReleaseGroup): Promise<string | null> {
@@ -112,7 +122,7 @@ export async function coverArtArchive(f: Fetch, group: ReleaseGroup): Promise<st
 
 /** MusicBrainz-utgåvor har ofta en länk till Spotify-albumet. */
 export async function musicbrainzSpotify(f: Fetch, group: ReleaseGroup): Promise<string | null> {
-  const res = await f(`https://musicbrainz.org/ws/2/release?release-group=${group.id}&inc=url-rels&fmt=json&limit=50`, { headers: mbHeaders() });
+  const res = await f(`https://musicbrainz.org/ws/2/release?release-group=${group.id}&inc=url-rels&fmt=json&limit=100`, { headers: mbHeaders() });
   if (!res.ok) return null;
   const data = (await res.json()) as { releases?: { relations?: { url?: { resource?: string } }[] }[] };
   for (const r of data.releases ?? [])

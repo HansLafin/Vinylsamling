@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Release } from '@/lib/types';
-import { keyFor, spotifyTrace, useAlbumInfo } from '@/lib/albumInfo';
+import { keyFor, rememberSpotify, spotifyTrace, useAlbumInfo } from '@/lib/albumInfo';
 import { PREVIEW, useStore } from '@/lib/store';
 import { spotifyIdFromUrl } from '@/lib/albumLookup';
 import { Info } from './ui';
@@ -42,15 +42,20 @@ function loadApi(): Promise<IFrameAPI> {
   return apiPromise;
 }
 
-export function SpotifyPlayer({ release }: { release: Release }) {
-  const { spotifyAlbumId, done } = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl, spotifyAlbumId: release.spotifyAlbumId }, true);
+/** temp: skivan finns inte i samlingen (t.ex. ett sökresultat). Då sparas en inklistrad länk bara i telefonens minne för omslag och Spotify. */
+export function SpotifyPlayer({ release, temp = false }: { release: Pick<Release, 'id' | 'artist' | 'title'> & Partial<Release>; temp?: boolean }) {
+  const [pastedId, setPastedId] = useState<string | null>(null);
+  const found = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl, spotifyAlbumId: release.spotifyAlbumId || pastedId }, true);
+  const { spotifyAlbumId, done } = found;
   const { dispatch } = useStore();
   const [paste, setPaste] = useState('');
   const [pasteMsg, setPasteMsg] = useState<string | null>(null);
   const savePaste = () => {
     const id = spotifyIdFromUrl(paste);
     if (!id) return setPasteMsg('Det där ser inte ut som en länk till ett album på Spotify.');
-    dispatch({ type: 'setReleaseInfo', releaseId: release.id, patch: { spotifyAlbumId: id } });
+    setPastedId(id);
+    rememberSpotify(release.artist, release.title, id);
+    if (!temp) dispatch({ type: 'setReleaseInfo', releaseId: release.id, patch: { spotifyAlbumId: id } });
     setPaste('');
     setPasteMsg(null);
   };
@@ -158,10 +163,12 @@ export function SpotifyPlayer({ release }: { release: Release }) {
       <div className={'embed-host' + (open ? ' show' : '')} ref={host} />
       {open && (
         <>
-          <a className="btn btn-green open-album" href={appUrl}>
-            Öppna albumet i Spotify
-          </a>
-          <p className="muted small">Står det Preview spelar Spotify 30 sekunder per låt här. Hela låtar får du i Spotify-appen.</p>
+          <p className="open-row">
+            <a className="btn btn-green open-album" href={appUrl}>
+              Öppna albumet i Spotify
+            </a>{' '}
+            <Info text="Står det Preview spelar Spotify 30 sekunder per låt här i appen. Det är Spotifys regel för appar och webbsidor. Hela låtar får du i Spotify-appen." />
+          </p>
         </>
       )}
       {!open && (done || PREVIEW) && (
@@ -181,7 +188,11 @@ export function SpotifyPlayer({ release }: { release: Release }) {
       {notFound && (
         <div className="paste-box">
           <p className="muted small">
-            Appen hittade inte albumet själv{spotifyTrace.get(keyFor(release.artist, release.title)) ? ` (${spotifyTrace.get(keyFor(release.artist, release.title))})` : ''}. Så här kopplar du det: tryck på knappen ovan, leta upp albumet i Spotify, tryck på de tre prickarna, Dela, Kopiera länk. Kom tillbaka hit och klistra in länken.
+            Appen hittade inte albumet själv. Klistra in länken från Spotify, så spelas det här.{' '}
+            <Info
+              label="Så kopierar du länken"
+              text={`Tryck på Sök albumet i Spotify. Leta upp albumet, tryck på de tre prickarna, Dela och Kopiera länk. Kom tillbaka hit, tryck i rutan och välj Klistra in. Appen kommer ihåg albumet sedan.${spotifyTrace.get(keyFor(release.artist, release.title)) ? ` (Sökt i: ${spotifyTrace.get(keyFor(release.artist, release.title))})` : ''}`}
+            />
           </p>
           <form
             className="inline-form"

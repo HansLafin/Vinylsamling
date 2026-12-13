@@ -23,7 +23,9 @@ const fromB64url = (s: string) => {
 
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   const out = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
-  return new Uint8Array(await new Response(out).arrayBuffer());
+  // En trasig länk kan få vissa webbläsare att aldrig bli klara. Ge upp efter 4 sekunder.
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000));
+  return new Uint8Array(await Promise.race([new Response(out).arrayBuffer(), timeout]));
 }
 
 /** "z" + komprimerat om telefonen kan, annars "j" + vanlig text. */

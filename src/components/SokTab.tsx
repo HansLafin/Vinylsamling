@@ -5,6 +5,9 @@ import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
 import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
+import { deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
+import { DiscogsError } from '@/lib/discogs';
+import { SpotifyPlayer } from './SpotifyPlayer';
 import type { Profile } from '@/lib/types';
 import { Avatar, CloseButton, Cover, Info } from './ui';
 import { useAppUi } from './appui';
@@ -13,10 +16,32 @@ import { genitive } from '@/lib/text';
 // Sök: fritext mot MusicBrainz (öppen musikdatabas) direkt från telefonen, artistens bästa
 // album enligt MusicBrainz-betyg, och sökländer till Tradera, Blocket och Discogs.
 
-type Result = { artists: SearchArtist[]; albums: SearchAlbum[] };
-type Best = { artist: string; albums: BestAlbum[] };
+type Result = { artists: SearchArtist[]; albums: SearchAlbum[]; source: 'MusicBrainz' | 'Deezer'; note?: string; suggest?: string[] };
+type Vinyl = { state: 'loading' | 'done' | 'error' | 'notoken'; list: VinylRelease[]; msg?: string };
+type Best = { artist: string; albums: BestAlbum[]; note?: string };
 
 const key = (artist: string, title: string) => normalize(artist) + '|' + normalize(title);
+
+/** Populära album först: Deezers ordning (efter lyssningar), med MusicBrainz uppgifter när samma album finns där. */
+function mergeByPopularity(mb: SearchAlbum[], dz: SearchAlbum[]): SearchAlbum[] {
+  const byKey = new Map(mb.map((a) => [key(a.artist, a.title), a]));
+  const out: SearchAlbum[] = [];
+  const used = new Set<string>();
+  for (const d of dz.slice(0, 8)) {
+    const k = key(d.artist, d.title);
+    if (used.has(k)) continue;
+    used.add(k);
+    out.push(byKey.get(k) ?? d);
+  }
+  for (const a of mb) {
+    const k = key(a.artist, a.title);
+    if (!used.has(k)) {
+      used.add(k);
+      out.push(a);
+    }
+  }
+  return out.slice(0, 20);
+}
 
 export function shopLinks(artist: string, title: string) {
   const q = encodeURIComponent(`${artist} ${title}`);
@@ -39,7 +64,13 @@ export function SokTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [vinyl, setVinyl] = useState<Vinyl | null>(null);
+  const [lastQ, setLastQ] = useState('');
+  const [suggest, setSuggest] = useState<string[] | null>(null);
+  const [suggestKind, setSuggestKind] = useState<'best' | 'lp'>('lp');
   const seq = useRef(0);
+  const token = data.settings?.discogsToken;
 
   // Vad jag och vännerna redan har, per artist + titel.
   const mine = useMemo(() => {
@@ -89,31 +120,116 @@ export function SokTab() {
     return true;
   };
 
-  // Sök LP-utgåvor: artist och/eller album.
-  const searchAlbums = () => {
-    const t = q.trim();
+  // Sök LP-utgåvor: MusicBrainz (album), Discogs (vinylutgåvor och pris), Tradera och Blocket (länkar).
+  // Är MusicBrainz upptaget eller hittar inget prövar vi felstavning och sedan Deezer.
+  const searchAlbums = (text?: string) => {
+    const t = (text ?? q).trim();
     if (t.length < 2 || offline()) return;
+    if (text) setQ(text);
     setBest(null);
     setPick(null);
-    run(() => searchAll(mbFetch, t), (d) => setRes(d as Result));
+    setRes(null);
+    setSuggest(null);
+    setOpen(null);
+    setPlaying(null);
+    setLastQ(t);
+    run(
+      async (): Promise<Result> => {
+        // Deezer parallellt: snabb, och sorterar efter hur populärt albumet är.
+        const dzP = deezerAlbums(t).catch(() => [] as SearchAlbum[]);
+        let busyMb = false;
+        let mb: Result | null = null;
+        try {
+          const r = await searchAll(mbFetch, t);
+          if (r.albums.length >= 3 || r.artists.length) mb = { ...r, source: 'MusicBrainz' };
+          else {
+            const z = await searchAll(mbFetch, t, true);
+            if (z.albums.length || z.artists.length) mb = { ...z, source: 'MusicBrainz', note: `Inget hittades för "${t}". Här är träffar med liknande stavning.` };
+          }
+        } catch (e) {
+          if (!(e instanceof Busy)) throw e;
+          busyMb = true;
+        }
+        const dz = await dzP;
+        if (mb) return { ...mb, albums: mergeByPopularity(mb.albums, dz) };
+        if (dz.length) return { artists: [], albums: dz, source: 'Deezer', note: busyMb ? 'Musikdatabasen MusicBrainz var upptagen, så träffarna kommer från Deezer.' : undefined };
+        if (busyMb) throw new Busy('upptaget');
+        return { artists: [], albums: [], source: 'MusicBrainz', suggest: await deezerArtists(t).catch(() => []) };
+      },
+      (d) => {
+        const r = d as Result;
+        setRes(r);
+        if (r.suggest?.length) {
+          setSuggestKind('lp');
+          setSuggest(r.suggest);
+        }
+      },
+    );
+    if (!token) setVinyl({ state: 'notoken', list: [] });
+    else {
+      const n = seq.current;
+      setVinyl({ state: 'loading', list: [] });
+      discogsVinyl(fetch, token, t)
+        .then((list) => {
+          if (n !== seq.current) return;
+          setVinyl({ state: 'done', list });
+          return discogsPrices(fetch, token, list, (r) => {
+            if (n === seq.current) setVinyl((v) => (v ? { ...v, list: v.list.map((x) => (x.id === r.id ? r : x)) } : v));
+          });
+        })
+        .catch((e) => n === seq.current && setVinyl({ state: 'error', list: [], msg: e instanceof DiscogsError ? e.message : 'Discogs svarade inte just nu.' }));
+    }
   };
 
-  // Artistens bästa album: hitta artisten, välj själv om flera heter likadant.
-  const searchBest = () => {
-    const t = qa.trim();
+  // Artistens bästa album: hitta artisten, välj själv om flera heter likadant. Tål felstavning.
+  const searchBest = (text?: string) => {
+    const t = (text ?? qa).trim();
     if (t.length < 2 || offline()) return;
+    if (text) setQa(text);
     setRes(null);
     setPick(null);
+    setBest(null);
+    setVinyl(null);
+    setSuggest(null);
+    setPlaying(null);
     run(
-      () => findArtists(mbFetch, t),
+      async () => {
+        try {
+          let artists = await findArtists(mbFetch, t);
+          let fuzzy = false;
+          if (!artists.length) {
+            artists = await findArtists(mbFetch, t, true);
+            fuzzy = true;
+          }
+          if (!artists.length) return { artists, fuzzy, alt: await deezerArtists(t).catch(() => []), chosen: null };
+          // Flera artister kan passa ("Kizz" och KISS). Välj den vars album flest har betygsatt.
+          let chosen: { a: SearchArtist; b: Best; votes: number } | null = null;
+          for (const a of artists.slice(0, 3)) {
+            const b = await bestAlbums(mbFetch, a.mbid);
+            const votes = b.albums.reduce((n, x) => n + x.votes, 0);
+            if (!chosen || votes > chosen.votes) chosen = { a, b, votes };
+            if (votes >= 40) break;
+          }
+          return { artists, fuzzy, alt: [], chosen };
+        } catch (e) {
+          // MusicBrainz upptaget: visa artistens mest sparade album på Deezer i stället.
+          if (!(e instanceof Busy)) throw e;
+          const dz = await deezerBest(t).catch(() => null);
+          if (!dz || !dz.albums.length) throw e;
+          const a: SearchArtist = { mbid: 'deezer', name: dz.artist, info: null };
+          return { artists: [a], fuzzy: false, alt: [], chosen: { a, b: { artist: dz.artist, albums: dz.albums.map((x) => ({ ...x, rating: null, votes: 0 })), note: 'MusicBrainz var upptaget. Här är artistens mest sparade album på Deezer i stället.' }, votes: 0 } };
+        }
+      },
       (d) => {
-        const artists = d as SearchArtist[];
-        const words = normalize(t).split(' ').filter(Boolean);
-        const strong = artists.filter((a) => words.every((w) => normalize(a.name).includes(w)));
-        const first = strong[0] ?? artists[0];
-        if (first) {
-          showBest(first);
-          setPick(artists.filter((a) => a.mbid !== first.mbid));
+        const { artists, fuzzy, alt, chosen } = d as { artists: SearchArtist[]; fuzzy: boolean; alt: string[]; chosen: { a: SearchArtist; b: Best } | null };
+        if (chosen) {
+          setBest({ artist: chosen.b.artist || chosen.a.name, albums: chosen.b.albums, note: chosen.b.note });
+          setOpen(null);
+          setPick(artists.filter((a) => a.mbid !== chosen.a.mbid));
+          if (fuzzy) setSuggest([]);
+        } else if (alt.length) {
+          setSuggestKind('best');
+          setSuggest(alt);
         } else setError('Ingen artist med det namnet hittades. Prova att stava på ett annat sätt.');
       },
     );
@@ -133,7 +249,7 @@ export function SokTab() {
       id,
       status,
       condition: 'inte_bedomt',
-      release: { artist: al.artist, title: al.title, year: al.year, mbReleaseGroupId: al.mbid },
+      release: { artist: al.artist, title: al.title, year: al.year, ...(/^[0-9a-f-]{36}$/.test(al.mbid) ? { mbReleaseGroupId: al.mbid } : {}) },
     });
     announceAdded(id, status);
     setTab('samlingen');
@@ -171,6 +287,13 @@ export function SokTab() {
         {isOpen && (
           <div className="sdetail">
             {friends.length > 0 && <p className="muted small">Ägs av {friends.map((p) => p.name).join(', ')}</p>}
+            {playing === al.mbid ? (
+              <SpotifyPlayer release={{ id: 'sok-' + al.mbid, artist: al.artist, title: al.title }} temp />
+            ) : (
+              <button type="button" className="btn btn-green btn-sm" onClick={() => setPlaying(al.mbid)}>
+                ▶ Lyssna
+              </button>
+            )}
             {!have && (
               <div className="row-btns">
                 <button type="button" className="btn btn-green btn-sm" onClick={() => add(al, 'owned')}>
@@ -199,7 +322,7 @@ export function SokTab() {
       <h1 className="tab-title">Sök</h1>
       <section className="card search-card">
         <h2>
-          Sök skivor på nätet <Info text="Svaren kommer från MusicBrainz, en öppen musikdatabas. Tryck på ett album för att lägga till det i samlingen eller önskelistan, eller leta efter det hos Tradera, Blocket och Discogs." />
+          Sök skivor på nätet <Info text="Svaren kommer från MusicBrainz (öppen musikdatabas), Discogs, Deezer, Tradera och Blocket. Felstavningar går bra, appen föreslår vad du kanske menade. Tryck på ett album för att lyssna, lägga till det eller leta hos butikerna." />
         </h2>
         <div className="subcard">
           <h3>
@@ -220,7 +343,7 @@ export function SokTab() {
         </div>
         <div className="subcard">
           <h3>
-            Sök LP-utgåvor på nätet <Info text="Skriv artist, album eller båda. Du får album som finns på vinyl-LP, med år och typ." />
+            Sök LP-utgåvor på nätet <Info text="Skriv artist, album eller båda, till exempel The River. Du får albumen, vinylutgåvorna på Discogs med pris, och knappar till Tradera och Blocket." />
           </h3>
           <form
             className="search-row"
@@ -240,6 +363,19 @@ export function SokTab() {
       {loading && <p className="status-box">Söker …</p>}
       {error && <p className="status-box">{error}</p>}
 
+      {suggest && suggest.length > 0 && (
+        <section className="card">
+          <h2>Menade du?</h2>
+          <div className="chips">
+            {suggest.map((name) => (
+              <button key={name} type="button" className="chip on" onClick={() => (suggestKind === 'best' ? searchBest(name) : searchAlbums(name))}>
+                {name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {pick && pick.length > 0 && best && (
         <section className="card">
           <h2>Menade du någon annan?</h2>
@@ -256,12 +392,14 @@ export function SokTab() {
       {best ? (
         <section className="card">
           <div className="sheet-head">
-            <h2>{best.artist ? `${genitive(best.artist)} bästa album` : 'Bästa album'}</h2>
+            <h2>
+              {best.artist ? `${genitive(best.artist)} bästa album` : 'Bästa album'}{' '}
+              <Info text="Studioalbum sorterade efter betyg från MusicBrainz användare, bäst först. Album med få röster räknas försiktigt. Tryck på ett album för att lyssna eller lägga till det." />
+            </h2>
             <CloseButton onClick={() => setBest(null)} />
           </div>
-          <p className="muted small">
-            Studioalbum sorterade efter betyg från MusicBrainz användare. Album med få röster räknas försiktigt. Källa: MusicBrainz.
-          </p>
+          {suggest && suggest.length === 0 && <p className="muted small">Visar träffar med liknande stavning.</p>}
+          {best.note && <p className="muted small">{best.note}</p>}
           {!loading && best.albums.length === 0 && !error && <p className="muted">Inga album hittades.</p>}
           <ul className="slist">{best.albums.map((al, i) => row(al, i + 1))}</ul>
         </section>
@@ -277,13 +415,79 @@ export function SokTab() {
                 ))}
               </div>
             )}
-            {res.albums.length === 0 && res.artists.length === 0 ? (
-              <p className="muted">Inget hittades. Prova att stava på ett annat sätt eller skriv bara artisten.</p>
-            ) : (
-              <ul className="slist">{res.albums.map((al) => row(al))}</ul>
-            )}
+            <section className="card">
+              <h2>
+                Album <Info text={`Albumen som matchar din sökning, LP-album först. Källa: ${res.source}. Tryck på ett album för att lyssna, lägga till det eller leta hos butikerna.`} />
+              </h2>
+              {res.note && <p className="muted small">{res.note}</p>}
+              {res.albums.length === 0 && res.artists.length === 0 ? (
+                <p className="muted">Inget hittades. Prova att stava på ett annat sätt eller skriv bara artisten.</p>
+              ) : (
+                <ul className="slist">{res.albums.map((al) => row(al))}</ul>
+              )}
+            </section>
           </>
         )
+      )}
+
+      {lastQ && !best && (res || vinyl) && (
+        <>
+          <section className="card">
+            <h2>
+              Vinylutgåvor på Discogs <Info text="Discogs är världens största register över skivutgåvor och en marknadsplats. Här ser du olika pressningar av skivan, med land, katalognummer och lägsta pris just nu. Priserna hämtas färskt varje gång." />
+            </h2>
+            {vinyl?.state === 'notoken' && (
+              <p className="muted small">Lägg in din gratis Discogs-nyckel under Min profil, så visas utgåvor och priser här.</p>
+            )}
+            {vinyl?.state === 'loading' && <p className="status-box">Hämtar från Discogs …</p>}
+            {vinyl?.state === 'error' && <p className="status-box">{vinyl.msg}</p>}
+            {vinyl?.state === 'done' && vinyl.list.length === 0 && <p className="muted small">Discogs hittade ingen vinylutgåva för "{lastQ}".</p>}
+            {vinyl && vinyl.list.length > 0 && (
+              <ul className="slist">
+                {vinyl.list.map((v) => (
+                  <li key={v.id} className="srow">
+                    <a className="srow-main" href={v.url} target="_blank" rel="noreferrer">
+                      <span className="sthumb">{v.thumb ? <img src={v.thumb} alt="" loading="lazy" /> : <span className="vthumb-empty" />}</span>
+                      <span className="stext">
+                        <b>{v.title}</b>
+                        <span className="muted small">{[v.year, v.country, v.label, v.catno].filter(Boolean).join(' · ')}</span>
+                        {v.format && <span className="muted small">{v.format}</span>}
+                        <span className="vprice">
+                          {!v.priced ? (vinyl.list.indexOf(v) < 6 ? 'Hämtar pris …' : 'Se pris på Discogs ↗') : v.lowest && v.forSale ? `Från ${Math.round(v.lowest.value)} ${v.lowest.currency === 'SEK' ? 'kr' : v.lowest.currency} · ${v.forSale} till salu` : 'Ingen till salu just nu'}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {token && (
+              <p className="muted small">
+                <a href="https://www.discogs.com" target="_blank" rel="noreferrer">
+                  Data provided by Discogs
+                </a>
+              </p>
+            )}
+          </section>
+
+          <section className="card">
+            <h2>
+              Tradera och Blocket <Info text="Tradera och Blocket har ingen öppen tjänst som appen får hämta annonser från. Knapparna öppnar deras egen sökning på just din sökning, med vinyl." />
+            </h2>
+            <div className="shop-cards">
+              <a className="shop-card" href={`https://www.tradera.com/search?q=${encodeURIComponent(lastQ + ' vinyl')}`} target="_blank" rel="noreferrer">
+                <b>Tradera</b>
+                <span className="muted small">Auktioner och köp nu</span>
+                <span className="btn btn-green btn-sm">Se annonser ↗</span>
+              </a>
+              <a className="shop-card" href={`https://www.blocket.se/recommerce/forsale/search?q=${encodeURIComponent(lastQ + ' vinyl')}`} target="_blank" rel="noreferrer">
+                <b>Blocket</b>
+                <span className="muted small">Privatpersoner i hela Sverige</span>
+                <span className="btn btn-green btn-sm">Se annonser ↗</span>
+              </a>
+            </div>
+          </section>
+        </>
       )}
     </div>
   );

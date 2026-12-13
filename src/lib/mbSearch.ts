@@ -77,11 +77,20 @@ export function cleanQuery(q: string): string {
   return q.replace(/[+\-!(){}[\]^"~*?:\\/]|&&|\|\|/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
 }
 
+/** "kizz" -> "kizz~": MusicBrainz tillåter då en eller två felaktiga bokstäver. */
+export function fuzzyQuery(q: string): string {
+  return cleanQuery(q)
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => (w.length >= 3 ? `${w}~` : w))
+    .join(' ');
+}
+
 /** Fritextsökning: artister och album. Album (LP) först, singlar sist. */
-export async function searchAll(f: Fetch, q: string): Promise<{ artists: SearchArtist[]; albums: SearchAlbum[] }> {
+export async function searchAll(f: Fetch, q: string, fuzzy = false): Promise<{ artists: SearchArtist[]; albums: SearchAlbum[] }> {
   const query = cleanQuery(q);
   if (query.length < 2) return { artists: [], albums: [] };
-  const enc = encodeURIComponent(query);
+  const enc = encodeURIComponent(fuzzy ? fuzzyQuery(query) : query);
   const a = await get<{ artists?: { id: string; name: string; score?: number; country?: string; disambiguation?: string }[] }>(
     f,
     `${MB}/artist/?query=${enc}&fmt=json&limit=5`,
@@ -92,7 +101,7 @@ export async function searchAll(f: Fetch, q: string): Promise<{ artists: SearchA
 
   const nq = normalize(query);
   const artists = (a.artists ?? [])
-    .filter((x) => (x.score ?? 0) >= 90 || nq.includes(normalize(x.name)))
+    .filter((x) => (x.score ?? 0) >= (fuzzy ? 80 : 90) || nq.includes(normalize(x.name)))
     .slice(0, 3)
     .map((x) => ({ mbid: x.id, name: x.name, info: x.disambiguation || x.country || null }));
 
@@ -115,19 +124,19 @@ export async function searchAll(f: Fetch, q: string): Promise<{ artists: SearchA
 }
 
 /** Hitta artisten för "Artistens bästa album". Efternamn räcker ("Springsteen"). */
-export async function findArtists(f: Fetch, q: string): Promise<SearchArtist[]> {
+export async function findArtists(f: Fetch, q: string, fuzzy = false): Promise<SearchArtist[]> {
   const query = cleanQuery(q.replace(/\b(bästa|basta|album|skivor|lp)\b/gi, ' '));
   if (query.length < 2) return [];
   const d = await get<{ artists?: { id: string; name: string; score?: number; country?: string; disambiguation?: string }[] }>(
     f,
-    `${MB}/artist/?query=${encodeURIComponent(query)}&fmt=json&limit=8`,
+    `${MB}/artist/?query=${encodeURIComponent(fuzzy ? fuzzyQuery(query) : query)}&fmt=json&limit=8`,
   );
   const words = normalize(query).split(' ').filter(Boolean);
   const list = (d.artists ?? [])
     .filter((x) => (x.score ?? 0) >= 60 || words.every((w) => normalize(x.name).includes(w)))
     .map((x) => ({ mbid: x.id, name: x.name, info: x.disambiguation || x.country || null, score: x.score ?? 0, all: words.every((w) => normalize(x.name).includes(w)) }));
-  // Namn som innehåller alla sökord först, sedan MusicBrainz egen poäng.
-  list.sort((a, b) => Number(b.all) - Number(a.all) || b.score - a.score);
+  // MusicBrainz egen poäng först ("Kizz" ger både Kizz och KISS högt). Vid lika: namn med alla sökord.
+  list.sort((a, b) => b.score - a.score || Number(b.all) - Number(a.all));
   return list.slice(0, 5).map(({ mbid, name, info }) => ({ mbid, name, info }));
 }
 

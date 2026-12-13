@@ -6,9 +6,15 @@ import { Cover } from './ui';
 export default function SharedView() {
   const [list, setList] = useState<SharedList | null | 'fel'>(null);
   useEffect(() => {
-    const code = location.hash.slice(1);
-    if (!code) return setList('fel');
-    decodeList(code).then((d) => setList(d ?? 'fel'));
+    const load = () => {
+      const code = location.hash.slice(1);
+      setList(null);
+      if (!code) return setList('fel');
+      decodeList(code).then((d) => setList(d ?? 'fel'));
+    };
+    load();
+    window.addEventListener('hashchange', load);
+    return () => window.removeEventListener('hashchange', load);
   }, []);
   const home = (process.env.NEXT_PUBLIC_BASE_PATH ?? '') + '/';
 

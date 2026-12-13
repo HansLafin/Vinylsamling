@@ -2,7 +2,7 @@
 // som MusicBrainz begär. Tidigare hade sökningen, streckkoden och omslagen egna köer,
 // så att telefonen ibland frågade för ofta och fick "upptaget" (503).
 // Det du själv söker på går före uppslag som sker i bakgrunden (omslag, Spotify).
-// Svarar de ändå 503 väntar vi 3 sekunder och frågar en enda gång till, långsammare.
+// Svarar de ändå 503 väntar vi 3 sekunder, sedan 6, och ger sedan upp.
 
 const GAP = 1100;
 type Job = () => void;
@@ -32,10 +32,14 @@ function queued(url: string, init: RequestInit | undefined, background: boolean)
 }
 
 async function get(url: string, init: RequestInit | undefined, background: boolean): Promise<Response> {
-  const r = await queued(url, init, background);
-  if (r.status !== 503) return r;
-  await sleep(3000);
-  return queued(url, init, background);
+  // Upptaget (503): vänta 3 och sedan 6 sekunder, sedan ger vi upp och säger det.
+  let r = await queued(url, init, background);
+  for (const wait of [3000, 6000]) {
+    if (r.status !== 503) return r;
+    await sleep(wait);
+    r = await queued(url, init, background);
+  }
+  return r;
 }
 
 /** För sökningar som du själv gör. */

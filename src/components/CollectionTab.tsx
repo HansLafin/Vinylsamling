@@ -241,14 +241,13 @@ function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: Reco
         </div>
         <p className="big-value">
           {formatSek(total)}
-          <Info text={`Summan av dina värden för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte.`} />
+          <Info text={`Summan av dina värden för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte. Värdet sätter du på varje skiva under Värde & pris, själv eller med Discogs prisförslag.`} />
         </p>
         {top && (
           <button type="button" className="row-link" onClick={() => onOpen(top)}>
             Dyraste skivan: {top.release.artist} – {top.release.title}
           </button>
         )}
-        <p className="muted small">Värdet sätter du på varje skiva under Värde &amp; pris, själv eller med Discogs prisförslag.</p>
       </div>
     </div>
   );
