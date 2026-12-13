@@ -265,6 +265,7 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .guide-btn span { color: var(--green); font-size: 20px; }
 .guide-body { padding: 6px 14px 12px; line-height: 1.55; color: #d7dcd8; display: flex; flex-direction: column; gap: 8px; }
 .guide-body p { margin: 0; }
+.guide-body h3.guide-h { margin: 10px 0 0; font-size: 16px; color: #1db954; }
 .guide-body .btn-close { align-self: flex-end; }
 
 /* ---------- Dialog ---------- */

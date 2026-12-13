@@ -457,9 +457,13 @@ export function GuiderTab() {
             </button>
             {open === i && (
               <div className="guide-body">
-                {g.paragraphs.map((p) => (
-                  <p key={p}>{p}</p>
-                ))}
+                {g.paragraphs.map((p) =>
+                  p.startsWith('## ') ? (
+                    <h3 key={p} className="guide-h">{p.slice(3)}</h3>
+                  ) : (
+                    <p key={p}>{p}</p>
+                  ),
+                )}
                 <button type="button" className="btn btn-green btn-close" onClick={() => setOpen(null)}>
                   ✕ Stäng
                 </button>
