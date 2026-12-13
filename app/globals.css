@@ -338,3 +338,5 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .dot.on { background: var(--green); box-shadow: 0 0 8px #1db95488; }
 .shop-card p { margin: 4px 0; }
 .textlink { background: none; border: 0; text-decoration: underline; padding: 8px; color: var(--muted); font: inherit; cursor: pointer; }
+.danger-box { border: 1px solid #ff5d5d66; border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; background: #2a1010; }
+.danger-box p { margin: 0; }
