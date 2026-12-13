@@ -7,9 +7,17 @@ const UA = 'MyVinylWorld/0.2 ( https://github.com/HansLafin/Vinylsamling )';
 // CORS-anrop). På servern skickar vi appens namn, som MusicBrainz begär.
 const onServer = typeof window === 'undefined';
 
-export type BarcodeHit = Omit<Release, 'id'> & { format: string | null; mbReleaseId: string };
+export type BarcodeHit = Omit<Release, 'id'> & { format: string | null; mbReleaseId: string; source?: string };
 
-const COUNTRY: Record<string, string> = {
+/** Samma kod skrivs ibland som UPC (12 siffror) och ibland som EAN-13 med en nolla först. */
+export function barcodeVariants(code: string): string[] {
+  const c = code.replace(/\D/g, '');
+  const core = c.replace(/^0+/, '');
+  return [...new Set([c, core.padStart(12, '0'), core.padStart(13, '0')])].filter((x) => x.length >= 8);
+}
+const sameCode = (a: string, b: string) => a.replace(/\D/g, '').replace(/^0+/, '') === b.replace(/\D/g, '').replace(/^0+/, '');
+
+export const COUNTRY: Record<string, string> = {
   SE: 'Sverige', GB: 'Storbritannien', US: 'USA', DE: 'Tyskland', NL: 'Nederländerna', XE: 'Europa', FR: 'Frankrike',
   JP: 'Japan', IT: 'Italien', DK: 'Danmark', NO: 'Norge', FI: 'Finland', CA: 'Kanada', AU: 'Australien', XW: 'Hela världen',
   ES: 'Spanien', BE: 'Belgien', AT: 'Österrike', CH: 'Schweiz', IE: 'Irland', NZ: 'Nya Zeeland', BR: 'Brasilien',
@@ -36,12 +44,13 @@ interface MbRelease {
 export async function lookupBarcode(f: Fetch, code: string): Promise<BarcodeHit[]> {
   const c = cleanBarcode(code);
   if (!c) return [];
-  const r = await f(`https://musicbrainz.org/ws/2/release/?query=barcode:${c}&fmt=json&limit=10`, { headers: onServer ? { 'User-Agent': UA, Accept: 'application/json' } : {} });
+  const q = barcodeVariants(c).map((v) => `barcode:${v}`).join(' OR ');
+  const r = await f(`https://musicbrainz.org/ws/2/release/?query=${encodeURIComponent(q)}&fmt=json&limit=15`, { headers: onServer ? { 'User-Agent': UA, Accept: 'application/json' } : {} });
   if (r.status === 503 || r.status === 429) throw new Error('upptaget');
   if (!r.ok) throw new Error(`MusicBrainz ${r.status}`);
   const d = (await r.json()) as { releases?: MbRelease[] };
   const hits = (d.releases ?? [])
-    .filter((x) => (x.barcode ?? '').replace(/\D/g, '') === c)
+    .filter((x) => sameCode(x.barcode ?? '', c))
     .map((x): BarcodeHit => {
       const li = x['label-info']?.[0];
       const year = Number((x.date ?? '').slice(0, 4));
@@ -57,6 +66,7 @@ export async function lookupBarcode(f: Fetch, code: string): Promise<BarcodeHit[
         mbReleaseGroupId: x['release-group']?.id ?? null,
         format,
         mbReleaseId: x.id,
+        source: 'MusicBrainz',
       };
     });
   // Vinyl först.

@@ -21,3 +21,12 @@ describe('streckkod', () => {
     await expect(lookupBarcode(async () => new Response('', { status: 503 }), '7391234567890')).rejects.toThrow('upptaget');
   });
 });
+
+import { barcodeVariants } from '../src/lib/mbBarcode';
+describe('streckkodsvarianter', () => {
+  it('UPC och EAN-13 med nolla först är samma kod', () => {
+    expect(barcodeVariants('0042282577610')).toEqual(['0042282577610', '042282577610']);
+    expect(barcodeVariants('042282577610')).toEqual(['042282577610', '0042282577610']);
+    expect(barcodeVariants('7391234567890')).toEqual(['7391234567890']);
+  });
+});

@@ -3,6 +3,7 @@
 // Discogs villkor: prisdata visas bara färskt hämtad (vi sparar den aldrig, bara
 // i minnet en kort stund), och "Data provided by Discogs" med länk visas bredvid.
 import type { Condition, Release } from './types';
+import { barcodeVariants } from './mbBarcode';
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 const API = 'https://api.discogs.com';
@@ -48,7 +49,7 @@ interface SearchResult {
 export async function findRelease(f: Fetch, token: string, r: Pick<Release, 'artist' | 'title' | 'barcode' | 'catalogNo'>): Promise<DiscogsCandidate[]> {
   const tries: string[] = [];
   const base = 'type=release&format=Vinyl&per_page=15';
-  if (r.barcode) tries.push(`${base}&barcode=${encodeURIComponent(r.barcode)}`);
+  if (r.barcode) for (const v of barcodeVariants(r.barcode)) tries.push(`${base}&barcode=${encodeURIComponent(v)}`);
   if (r.catalogNo) tries.push(`${base}&catno=${encodeURIComponent(r.catalogNo)}&artist=${encodeURIComponent(r.artist)}`);
   tries.push(`${base}&artist=${encodeURIComponent(r.artist)}&release_title=${encodeURIComponent(r.title)}`);
   for (const q of tries) {
@@ -132,4 +133,22 @@ export async function toSek(f: Fetch, value: number, currency: string): Promise<
 export async function checkToken(f: Fetch, token: string): Promise<string> {
   const d = await get<{ username?: string }>(f, '/oauth/identity', token);
   return d.username ?? 'okänd';
+}
+
+/** Fritt sök i Discogs (streckkod eller katalognummer), alla format, vinyl först. */
+export async function searchDiscogs(f: Fetch, token: string, by: { barcode?: string; catno?: string }): Promise<DiscogsCandidate[]> {
+  const q = by.barcode ? `barcode=${encodeURIComponent(by.barcode)}` : `catno=${encodeURIComponent(by.catno ?? '')}`;
+  const d = await get<{ results?: SearchResult[] }>(f, `/database/search?type=release&per_page=25&${q}`, token);
+  return (d.results ?? [])
+    .map((x) => ({
+      id: x.id,
+      title: x.title,
+      year: x.year || null,
+      country: x.country || null,
+      catno: x.catno || null,
+      label: x.label?.[0] ?? null,
+      format: x.format?.join(', ') || null,
+      thumb: x.thumb || null,
+    }))
+    .sort((a, b) => Number(/vinyl/i.test(b.format ?? '')) - Number(/vinyl/i.test(a.format ?? '')));
 }

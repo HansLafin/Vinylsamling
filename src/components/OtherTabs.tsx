@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER } from '@/lib/selectors';
 import type { Condition, EditableField, Release } from '@/lib/types';
-import { lookupBarcode, type BarcodeHit } from '@/lib/mbBarcode';
+import { type BarcodeHit } from '@/lib/mbBarcode';
+import { lookupByBarcode, lookupByCatno } from '@/lib/barcodeLookup';
 import { readBarcode } from '@/lib/barcode';
 import { PREVIEW } from '@/lib/store';
 import { Info } from './ui';
@@ -18,7 +19,9 @@ const DRAFT = 'vinylsamling.fota.utkast';
 type Hit = BarcodeHit;
 
 export function FotaTab() {
-  const { dispatch } = useStore();
+  const { data, dispatch } = useStore();
+  const token = data.settings?.discogsToken;
+  const [catno, setCatno] = useState('');
   const { setTab, announceAdded } = useAppUi();
   const empty = () => Object.fromEntries(FIELDS.map((f) => [f.key, ''])) as Record<EditableField, string>;
   // Utkastet sparas i telefonen, så inget försvinner om appen startas om mitt i.
@@ -34,7 +37,7 @@ export function FotaTab() {
     return empty();
   });
   const [manual, setManual] = useState(() => Object.values(vals).some((v) => v));
-  const [extra, setExtra] = useState<Pick<Release, 'mbReleaseGroupId'>>(() => {
+  const [extra, setExtra] = useState<Pick<Release, 'mbReleaseGroupId' | 'discogsReleaseId'>>(() => {
     try {
       const mb = JSON.parse(localStorage.getItem(DRAFT) ?? 'null')?._mb;
       return typeof mb === 'string' ? { mbReleaseGroupId: mb } : {};
@@ -66,14 +69,34 @@ export function FotaTab() {
     setMsg(null);
     setHits(null);
     try {
-      const found = await lookupBarcode(mbFetch, c);
+      const { hits: found, trace } = await lookupByBarcode(c, token);
       if (!found.length) {
-        setMsg(`Streckkoden ${c} finns inte i musikdatabasen. Skriv in skivan manuellt, så sparas streckkoden med.`);
+        setMsg(`Streckkoden ${c} hittades inte (${trace}). ${token ? '' : 'Med en gratis Discogs-nyckel under Min profil hittas många fler skivor. '}Sök på katalognumret nedan, eller skriv in skivan manuellt, så sparas streckkoden med.`);
         setVals((v) => ({ ...v, barcode: c }));
         setManual(true);
       } else setHits(found);
     } catch (e) {
       setMsg((e as Error).message === 'upptaget' ? 'Musikdatabasen är upptagen just nu. Försök igen om en minut.' : 'Uppslaget fungerade inte just nu. Kontrollera internet och försök igen.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const lookupCat = async () => {
+    const c = catno.trim();
+    if (c.length < 2) return;
+    if (PREVIEW) return setMsg('Uppslaget fungerar i den riktiga appen, inte i förhandsvisningen.');
+    setBusy('Letar efter katalognumret …');
+    setMsg(null);
+    setHits(null);
+    try {
+      const { hits: found, trace } = await lookupByCatno(c, token);
+      if (!found.length) {
+        setMsg(`Katalognumret ${c} hittades inte (${trace}). Skriv in skivan manuellt.`);
+        setVals((v) => ({ ...v, catalogNo: c }));
+      } else setHits(found);
+    } catch {
+      setMsg('Uppslaget fungerade inte just nu. Kontrollera internet och försök igen.');
     } finally {
       setBusy(null);
     }
@@ -105,7 +128,7 @@ export function FotaTab() {
       if (v !== null && v !== undefined) next[f.key] = String(v);
     }
     setVals(next);
-    setExtra({ mbReleaseGroupId: h.mbReleaseGroupId ?? null });
+    setExtra({ mbReleaseGroupId: h.mbReleaseGroupId ?? null, discogsReleaseId: h.discogsReleaseId ?? null });
     setHits(null);
     setManual(true);
   };
@@ -158,23 +181,32 @@ export function FotaTab() {
             Sök
           </button>
         </form>
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            lookupCat();
+          }}
+        >
+          <input placeholder="Eller katalognummer, t.ex. 825 776-1" value={catno} onChange={(e) => setCatno(e.target.value)} aria-label="Katalognummer" autoCapitalize="characters" />
+          <button type="submit" className="btn btn-dark" disabled={!!busy || catno.trim().length < 2}>
+            Sök
+          </button>
+        </form>
         {busy && <p className="status-box">{busy}</p>}
         {msg && (
           <div className="status-box">
             <p>{msg}</p>
-            {!manual && (
-              <button
-                type="button"
-                className="btn btn-green btn-sm"
-                onClick={() => {
-                  setManual(true);
-                  setMsg(null);
-                  setTimeout(() => document.getElementById('manuell')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-                }}
-              >
-                Fortsätt utan streckkod
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-green btn-sm"
+              onClick={() => {
+                setManual(true);
+                setTimeout(() => document.getElementById('manuell')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+              }}
+            >
+              {vals.barcode ? 'Fortsätt och skriv in skivan' : 'Fortsätt utan streckkod'}
+            </button>
           </div>
         )}
         <p className="muted small">Streckkoden är frivillig. Saknas den, eller hittas den inte, skriv in skivan manuellt.</p>
@@ -190,6 +222,7 @@ export function FotaTab() {
                         {h.artist} – {h.title}
                       </b>
                       <span className="muted small">{[h.year, h.country, h.label, h.catalogNo, h.format].filter(Boolean).join(' · ')}</span>
+                      {h.source && <span className="muted small">Källa: {h.source}</span>}
                     </span>
                   </button>
                 </li>
