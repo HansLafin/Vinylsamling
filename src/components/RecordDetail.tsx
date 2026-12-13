@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { refreshCover, useAlbumInfo } from '@/lib/albumInfo';
+import { useEffect, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, formatDate, formatSek, friendsWith, profileById, visibleRecords } from '@/lib/selectors';
 import { matchReleases, pressingLabel } from '@/lib/match';
@@ -161,6 +162,8 @@ export function RecordDetail({ recordId, play = false }: { recordId: string; pla
         </div>
       </header>
 
+      {isMine && (!r.coverUrl || r.coverUrl.startsWith('data:')) && <FetchCover recordId={rec.id} artist={r.artist} title={r.title} hasPhoto={!!r.coverUrl} />}
+
       {rec.status === 'wanted' && (
         <div className="row-btns">
           <button type="button" className="btn btn-green" onClick={() => dispatch({ type: 'moveRecord', id: rec.id, status: 'owned' })}>
@@ -287,6 +290,42 @@ export function EditRecord({ recordId }: { recordId: string }) {
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function FetchCover({ recordId, artist, title, hasPhoto }: { recordId: string; artist: string; title: string; hasPhoto: boolean }) {
+  const { dispatch } = useStore();
+  const [state, setState] = useState<'idle' | 'busy' | 'none'>('idle');
+  const auto = useAlbumInfo(artist, title, { coverUrl: null });
+  // Hittas det riktiga omslaget sparas det på skivan, så ditt foto blir bara en reserv.
+  useEffect(() => {
+    if (auto.coverUrl) dispatch({ type: 'setCover', id: recordId, coverUrl: auto.coverUrl });
+  }, [auto.coverUrl, recordId, dispatch]);
+  if (auto.coverUrl) return null;
+  if (!auto.done) return <p className="muted small fetch-cover">Letar efter omslaget …</p>;
+  return (
+    <div className="fetch-cover">
+      <button
+        type="button"
+        className="btn btn-dark"
+        disabled={state === 'busy'}
+        onClick={async () => {
+          setState('busy');
+          const url = await refreshCover(artist, title).catch(() => null);
+          if (url) dispatch({ type: 'setCover', id: recordId, coverUrl: url });
+          else setState('none');
+        }}
+      >
+        {state === 'busy' ? 'Letar efter omslaget …' : 'Hämta omslag'}
+      </button>
+      <p className="muted small">
+        {state === 'none'
+          ? `Hittade inget omslag för ${artist} – ${title}. Kolla att artist och album är rätt stavade under Om skivan.`
+          : hasPhoto
+            ? 'Just nu visas ditt eget foto.'
+            : 'Skivan har inget omslag än.'}
+      </p>
     </div>
   );
 }
