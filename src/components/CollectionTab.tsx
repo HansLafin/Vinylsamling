@@ -9,6 +9,7 @@ import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
+import { exampleStart } from '@/data/testdata';
 
 export function ProfileRow() {
   const { me } = useStore();
@@ -240,7 +241,7 @@ function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: Reco
 
 /** Visas när samlingen är tom: första steget, och engångsflytten av Hans skivor. */
 function Welcome() {
-  const { me, dispatch } = useStore();
+  const { data, me, dispatch } = useStore();
   const { setTab } = useAppUi();
   return (
     <section className="card welcome">
@@ -258,6 +259,10 @@ function Welcome() {
           Sök album
         </button>
       </div>
+      <button type="button" className="btn btn-dark btn-block" onClick={() => dispatch({ type: 'restore', data: exampleStart(data) })}>
+        Visa med exempelskivor
+      </button>
+      <p className="muted small">Vill du börja om senare: Min profil, sedan Radera allt i telefonen. Eller ta bort en skiva i taget.</p>
     </section>
   );
 }

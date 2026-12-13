@@ -115,3 +115,15 @@ export function hansStart(): AppData {
     settings: {},
   };
 }
+
+/** Några exempelskivor för en ny användare. Behåller användarens egen profil och inställningar. */
+export function exampleStart(current: AppData): AppData {
+  const h = hansStart();
+  return {
+    ...h,
+    meId: current.meId,
+    profiles: current.profiles.map((p) => ({ ...p, favoriteRecordId: null })),
+    records: h.records.map((r) => ({ ...r, ownerId: current.meId, conditionNote: '' })),
+    settings: current.settings ?? {},
+  };
+}
