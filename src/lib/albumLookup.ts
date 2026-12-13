@@ -61,7 +61,8 @@ export function pickItunes(results: ItunesAlbum[], artist: string, title: string
 }
 
 export async function itunes(f: Fetch, artist: string, title: string, country: string): Promise<ItunesAlbum | null> {
-  const term = encodeURIComponent(`${artist} ${cleanTitle(title)}`);
+  // Apostrofer gör att iTunes inte svarar alls, så de tas bort ur sökorden.
+  const term = encodeURIComponent(`${artist} ${cleanTitle(title)}`.replace(/['’`´]/g, ''));
   const res = await f(`https://itunes.apple.com/search?term=${term}&entity=album&limit=25&country=${country}`, { headers: uaHeaders() });
   if (!res.ok) return null;
   const data = (await res.json()) as { results?: ItunesAlbum[] };

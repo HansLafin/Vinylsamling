@@ -67,7 +67,23 @@ const itunesPace = pacer(3200); // iTunes tillåter ungefär 20 frågor i minute
 const itunesFetch = (url: string) =>
   itunesPace(async () => new Response(JSON.stringify(await jsonp(url)), { headers: { 'Content-Type': 'application/json' } }));
 
-/** Omslag: iTunes (Sverige, sedan USA), annars MusicBrainz + Cover Art Archive. */
+const deezerPace = pacer(400);
+async function deezerCover(artist: string, title: string): Promise<string | null> {
+  const t = cleanTitle(title);
+  const d = (await deezerPace(async () =>
+    new Response(JSON.stringify(await jsonp(`https://api.deezer.com/search/album?q=${encodeURIComponent(`artist:"${artist}" album:"${t}"`)}&limit=10&output=jsonp`))),
+  ).then((r) => r.json())) as { data?: { title: string; artist?: { name?: string }; cover_xl?: string; cover_big?: string }[] };
+  const na = normalize(artist);
+  const nt = normalize(t);
+  const hit = (d.data ?? []).find((x) => {
+    const a = normalize(x.artist?.name);
+    const tt = normalize(cleanTitle(x.title));
+    return (a === na || a.includes(na) || na.includes(a)) && (tt === nt || tt.startsWith(nt));
+  });
+  return hit?.cover_big ?? hit?.cover_xl ?? null;
+}
+
+/** Omslag: iTunes (Sverige, sedan USA), sedan Deezer, sist MusicBrainz + Cover Art Archive. */
 async function findCover(artist: string, title: string): Promise<Entry> {
   const out: Entry = { coverUrl: null, spotifyAlbumId: null, appleUrl: null, looked: true };
   try {
@@ -75,6 +91,12 @@ async function findCover(artist: string, title: string): Promise<Entry> {
     if (hit?.artworkUrl100) out.coverUrl = hit.artworkUrl100.replace(/\/\d+x\d+bb\./, '/600x600bb.');
     out.appleUrl = hit?.collectionViewUrl ?? null;
   } catch {}
+  // Deezer har många album som Apple saknar (t.ex. Mink DeVille – Sportin' Life).
+  if (!out.coverUrl) {
+    try {
+      out.coverUrl = await deezerCover(artist, title);
+    } catch {}
+  }
   if (!out.coverUrl) {
     try {
       const group = await mbReleaseGroup(mbFetch, artist, title);

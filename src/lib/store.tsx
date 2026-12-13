@@ -15,7 +15,7 @@ export type Action =
   | { type: 'updateRecord'; id: string; fields: Partial<Record<EditableField, string | number | null>>; condition?: Condition; conditionNote?: string }
   | { type: 'deleteRecord'; id: string }
   | { type: 'moveRecord'; id: string; status: 'owned' | 'wanted' }
-  | { type: 'addRecord'; id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition }
+  | { type: 'addRecord'; id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition; conditionNote?: string }
   | { type: 'importMany'; rows: { id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition; conditionNote: string }[] }
   | { type: 'updateProfile'; patch: Partial<Pick<Profile, 'name' | 'bio' | 'hometown' | 'favoriteRecordId' | 'photo'>> }
   | { type: 'updateSettings'; patch: Partial<Settings> }
@@ -91,7 +91,7 @@ export function reducer(s: AppData, a: Action): AppData {
     case 'moveRecord':
       return { ...s, records: s.records.map((r) => (r.id === a.id ? { ...r, status: a.status } : r)) };
     case 'addRecord':
-      return addOne(s, a.id, a.release, a.status, a.condition, '', now);
+      return addOne(s, a.id, a.release, a.status, a.condition, a.conditionNote ?? '', now);
     case 'importMany':
       return a.rows.reduce((acc, r) => addOne(acc, r.id, r.release, r.status, r.condition, r.conditionNote, now), s);
     case 'updateProfile':
