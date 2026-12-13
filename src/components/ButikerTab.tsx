@@ -5,6 +5,8 @@ import type { Map as LMap, Marker } from 'leaflet';
 import { useStore } from '@/lib/store';
 import { PREVIEW } from '@/lib/store';
 import { fetchShops, km, SWEDEN, townPos, type Shop } from '@/lib/shops';
+/** Kartans startläge: från Skåne upp till Västerbotten. */
+const START_BOUNDS: [[number, number], [number, number]] = [[55.35, 11.2], [64.3, 20.4]];
 import { CloseButton, Info, scrollInView } from './ui';
 
 // Butiker: karta med skivbutiker från OpenStreetMap (Leaflet, ingen nyckel).
@@ -77,8 +79,10 @@ export function ButikerTab({ active }: { active: boolean }) {
     let alive = true;
     import('leaflet').then((L) => {
       if (!alive || !host.current || map.current) return;
-      const start = townPos(me.hometown);
-      const m = L.map(host.current, { zoomControl: true, attributionControl: true }).setView(start ?? SWEDEN, start ? 12 : 5);
+      // Startar alltid med södra och mellersta Sverige, från Skåne upp till Västerbotten.
+      // zoomSnap 0.1 så att hela området får plats lagom stort, inte ett helt steg för långt ut.
+      const m = L.map(host.current, { zoomControl: true, attributionControl: true, zoomSnap: 0.1 });
+      m.fitBounds(START_BOUNDS, { padding: [0, 0] });
       // Länkar i kartan ska öppnas utanför appen, annars försvinner appen (och menyn) på hemskärmen.
       m.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noreferrer">Leaflet</a>');
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -96,7 +100,7 @@ export function ButikerTab({ active }: { active: boolean }) {
     return () => {
       alive = false;
     };
-  }, [active, me.hometown]);
+  }, [active]);
 
   useEffect(() => {
     if (active) setTimeout(() => map.current?.invalidateSize(), 50);

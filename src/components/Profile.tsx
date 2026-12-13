@@ -129,7 +129,7 @@ export function MyProfile() {
         </div>
         <label className="erow">
           <span className="flabel">
-            Hemort <Info text="Kartan i Butiker startar här." />
+            Hemort
           </span>
           <input value={me.hometown} placeholder="T.ex. Jönköping" onChange={(e) => dispatch({ type: 'updateProfile', patch: { hometown: e.target.value } })} />
         </label>

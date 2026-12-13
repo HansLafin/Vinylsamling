@@ -32,9 +32,12 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   transform: translateY(calc(min(var(--par) * .35px, 280px) * -1)) scale(calc(1 + min(var(--par), 800) / 8000));
   transform-origin: 50% 0;
   will-change: transform;
+  /* Tonar ut nedåt så att det gröna skenet syns igenom, utan någon kant. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
 }
 .tt-bg svg { width: 100%; height: 100%; display: block; }
-.tt-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, #07080733 0%, #07080755 45%, #070807dd 80%, var(--bg) 100%); }
+.tt-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, #07080733 0%, #07080755 45%, #070807aa 100%); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .tt-arm { transform-origin: 735px 78px; transform-box: view-box; animation: arm 14s ease-in-out infinite; }
 @keyframes arm { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(2.2deg); } }
@@ -42,8 +45,8 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 @keyframes led { 50% { opacity: .35; } }
 .tt-glow { position: absolute; left: 35%; top: 5%; width: 60%; height: 90%; border-radius: 50%; background: radial-gradient(closest-side, #1db95455, #1db95400); filter: blur(20px); animation: glow 6s ease-in-out infinite; }
 @keyframes glow { 50% { opacity: .55; transform: scale(1.08); } }
-/* Svart bakgrund med ett mjukt grönt sken i nedre vänstra hörnet, samma i alla vyer */
-:root { --glow: radial-gradient(75% 55% at 0% 100%, #1db95440, #1db95414 45%, transparent 75%); }
+/* Svart bakgrund med ett grönt sken nere till vänster och ett svagare uppe till höger, samma i alla vyer */
+:root { --glow: radial-gradient(120% 85% at 0% 100%, #1db95466, #1db9542e 38%, #1db95412 65%, transparent 92%), radial-gradient(80% 45% at 100% 0%, #1db95426, transparent 75%); }
 .app::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: var(--glow); }
 
 .app-head {
@@ -126,8 +129,12 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .card { animation: enter .35s ease-out both; }
 
 .toolbar {
-  position: sticky; top: -1px; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center;
-  padding: 8px 0; background: linear-gradient(var(--bg) 80%, #07080700);
+  position: sticky; top: -5px; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  margin: 0 -14px; padding: 8px 14px;
+  /* Genomskinlig när listan ligger överst, så att det gröna skenet syns. Mörk först när
+     skivorna scrollar in under rutan (styrs av hur långt vyn är scrollad). */
+  --tb: clamp(0, (var(--par, 0) - 100) / 60, 1);
+  background: linear-gradient(rgb(7 8 7 / var(--tb)) 80%, rgb(7 8 7 / 0));
 }
 .search { position: relative; }
 .search input, .search-row input, .inline-form input, .erow input, .erow select, .cond-edit input, .finput input {
