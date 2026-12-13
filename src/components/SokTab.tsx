@@ -6,7 +6,7 @@ import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
 import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
-import { albumPrice, type AlbumPrice, discogsBest, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
+import { albumPrice, artistCandidates, type AlbumPrice, discogsBest, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
 import { DiscogsError } from '@/lib/discogs';
 import { knownSpotify } from '@/lib/albumInfo';
 import type { Profile } from '@/lib/types';
@@ -165,7 +165,7 @@ export function SokTab() {
       if (n === seq.current) onOk(d);
     } catch (e) {
       if (n !== seq.current) return;
-      setError(e instanceof Busy ? 'Musikdatabasen är upptagen just nu. Försök igen om en minut.' : 'Sökningen fungerade inte just nu. Kontrollera internet och försök igen.');
+      setError(e instanceof Busy ? 'Ingen av källorna svarade just nu. Kontrollera internet och försök igen om en minut.' : 'Sökningen fungerade inte just nu. Kontrollera internet och försök igen.');
     } finally {
       if (n === seq.current) setLoading(false);
     }
@@ -193,10 +193,12 @@ export function SokTab() {
       async (): Promise<Result> => {
         // Deezer parallellt: snabb, och sorterar efter hur populärt albumet är.
         const dzP = deezerAlbums(t).catch(() => [] as SearchAlbum[]);
+        const candP = artistCandidates(t).catch(() => [] as string[]);
         let busyMb = false;
         let mb: Result | null = null;
         try {
-          const r = await searchAll(mbFetch, t);
+          // MusicBrainz får högst 6 sekunder; annars svarar de andra källorna.
+          const r = await Promise.race([searchAll(mbFetch, t), new Promise<never>((_, rej) => setTimeout(() => rej(new Busy('långsam')), 6000))]);
           if (r.albums.length >= 3 || r.artists.length) mb = { ...r, source: 'MusicBrainz' };
           else {
             const z = await searchAll(mbFetch, t, true);
@@ -207,11 +209,15 @@ export function SokTab() {
           busyMb = true;
           if (!(e instanceof Busy)) console.warn('MusicBrainz', e);
         }
-        const dz = await dzP;
-        if (mb) return { ...mb, albums: mergeByPopularity(mb.albums, dz) };
-        if (dz.length) return { artists: [], albums: dz, source: 'Deezer', note: undefined };
+        const [dz, names] = await Promise.all([dzP, candP]);
+        // Felstavat? Föreslå artisten som troligen menas ("Kizz" ger KISS).
+        const words = normalize(t).split(' ').filter(Boolean);
+        const suggest = names.filter((n) => !words.every((w) => normalize(n).includes(w))).slice(0, 3);
+        if (mb) return { ...mb, albums: mergeByPopularity(mb.albums, dz), suggest };
+        if (dz.length) return { artists: [], albums: dz, source: 'Deezer', note: undefined, suggest };
+        if (names.length) return { artists: [], albums: [], source: 'Deezer', suggest: names.slice(0, 3) };
         if (busyMb) throw new Busy('upptaget');
-        return { artists: [], albums: [], source: 'MusicBrainz', suggest: await deezerArtists(t).catch(() => []) };
+        return { artists: [], albums: [], source: 'MusicBrainz', suggest: [] };
       },
       (d) => {
         const r = d as Result;
@@ -252,25 +258,30 @@ export function SokTab() {
     const n0 = ++seq.current;
     setLoading(true);
     setError(null);
-    // Hittas inte artisten på det man skrev ("Springsteen"), prova hela namnet från Deezer ("Bruce Springsteen").
-    const fullName = async () => {
-      const words = normalize(t).split(' ').filter(Boolean);
-      const n = (await deezerArtists(t).catch(() => [] as string[])).find((x) => words.every((w) => normalize(x).includes(w)));
-      return n && normalize(n) !== normalize(t) ? criticsBest(n) : null;
-    };
-    criticsBest(t)
-      .catch(() => null)
-      .then((c) => c ?? fullName().catch(() => null))
-      .then((c) => {
-        if (n0 !== seq.current) return;
-        if (c && c.albums.length >= 3) {
-          setLoading(false);
-          setBest({ artist: c.artist, albums: c.albums, note: 'Bäst först: de mest hyllade och omskrivna albumen, med kritikernas betyg när de finns.' });
-          return;
-        }
-        setLoading(false);
-        otherBest(t);
-      });
+    // Vilken artist menas? Tål felstavning ("Kizz" ger KISS, "Springsteen" ger Bruce Springsteen).
+    // Sedan kritikernas bild. Vet den inte nog: Discogs-betyg med nyckel, annars MusicBrainz, sist Deezer.
+    (async () => {
+      const names = await artistCandidates(t).catch(() => [] as string[]);
+      const main = names[0] ?? t;
+      const tries = [...new Set([main, t])];
+      let c: Awaited<ReturnType<typeof criticsBest>> = null;
+      for (const name of tries) {
+        c = await criticsBest(name).catch(() => null);
+        if (c && c.albums.length >= 3) break;
+        c = null;
+      }
+      return { names, main, c };
+    })().then(({ names, main, c }) => {
+      if (n0 !== seq.current) return;
+      setLoading(false);
+      const others = names.filter((x) => normalize(x) !== normalize(c?.artist ?? main));
+      if (c) setBest({ artist: c.artist, albums: c.albums, note: 'Bäst först: de mest hyllade och omskrivna albumen, med kritikernas betyg när de finns.' });
+      else otherBest(main);
+      if (others.length) {
+        setSuggestKind('best');
+        setSuggest(others);
+      }
+    });
   };
 
   const otherBest = (t: string) => {
@@ -467,7 +478,7 @@ export function SokTab() {
 
       {suggest && suggest.length > 0 && (
         <section className="card">
-          <h2>Menade du?</h2>
+          <h2>{best || res?.albums.length ? "Menade du någon annan?" : "Menade du?"}</h2>
           <div className="chips">
             {suggest.map((name) => (
               <button key={name} type="button" className="chip on" onClick={() => (suggestKind === 'best' ? searchBest(name) : searchAlbums(name))}>

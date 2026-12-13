@@ -69,6 +69,12 @@ export function SpotifyPlayer({ release, temp = false, autoOpen = false }: { rel
   const [status, setStatus] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // Berättar för skivsidan att skivan spelar, så att skivan kan snurra.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('mvw-playing', { detail: { id: release.id, playing } }));
+  }, [playing, release.id]);
+  useEffect(() => () => void window.dispatchEvent(new CustomEvent('mvw-playing', { detail: { id: release.id, playing: false } })), [release.id]);
+
   // Förladda spelaren så fort albumet är känt.
   useEffect(() => {
     if (!spotifyAlbumId || !host.current) return;

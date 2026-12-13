@@ -39,6 +39,73 @@ export async function deezerArtists(q: string): Promise<string[]> {
   return (d?.data ?? []).sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0)).map((x) => x.name).slice(0, 3);
 }
 
+/** Stavningsvarianter för felstavade artistnamn: "Kizz" ger "Kiss", "Springstien" ger "Springstein". */
+export function spellingVariants(q: string): string[] {
+  const t = q.trim().toLowerCase();
+  const rules: [RegExp, string][] = [
+    [/zz/g, 'ss'], [/z/g, 's'], [/ss/g, 'zz'], [/ph/g, 'f'], [/f/g, 'ph'], [/ck/g, 'k'], [/k/g, 'c'], [/c/g, 'k'],
+    [/ie/g, 'ei'], [/ei/g, 'ie'], [/y/g, 'i'], [/i/g, 'y'], [/(.)\1/g, '$1'], [/([bcdfgklmnprst])$/g, '$1$1'], [/ou/g, 'o'], [/oo/g, 'u'],
+  ];
+  const out = new Set<string>();
+  for (const [re, to] of rules) {
+    const v = t.replace(re, to);
+    if (v !== t && v.length >= 2) out.add(v);
+  }
+  return [...out].slice(0, 6);
+}
+
+function editDistance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+const ART_CACHE = 'myvinylworld.artists.v1';
+type DzArtist = { name: string; nb_fan?: number };
+const dzArtistSearch = async (q: string) =>
+  (((await jsonp(`https://api.deezer.com/search/artist?q=${encodeURIComponent(q)}&limit=6&output=jsonp`)) as { data?: DzArtist[] })?.data ?? []);
+
+/** Vilken artist menade du? Bäst först efter hur många som lyssnar, även om det är felstavat.
+ *  Sparas i telefonen en vecka, så att samma sökning går fort nästa gång. */
+export async function artistCandidates(q: string): Promise<string[]> {
+  const ck = normalize(q);
+  try {
+    const c = JSON.parse(localStorage.getItem(ART_CACHE) ?? '{}')[ck];
+    if (c && Date.now() - c.at < 7 * 864e5) return c.names;
+  } catch {}
+  const words = ck.split(' ').filter(Boolean);
+  const variants = spellingVariants(q);
+  const [direct, ...vs] = await Promise.all([dzArtistSearch(q).catch(() => [] as DzArtist[]), ...variants.map((v) => dzArtistSearch(v).catch(() => [] as DzArtist[]))]);
+  const score = new Map<string, number>();
+  const put = (name: string, fans: number) => score.set(name, Math.max(score.get(name) ?? 0, fans));
+  // Direkta träffar som innehåller det du skrev.
+  // Nästan samma ord räknas också ("Springstein" och Springsteen), men lite lägre.
+  for (const a of direct) {
+    const nw = normalize(a.name).split(' ');
+    if (words.every((w) => normalize(a.name).includes(w))) put(a.name, a.nb_fan ?? 0);
+    else if (words.every((w) => nw.some((x) => w.length >= 5 && editDistance(w, x) <= 2))) put(a.name, Math.round((a.nb_fan ?? 0) / 5));
+  }
+  // Varianter räknas bara om namnet är exakt varianten (KISS för "Kiss"), och måste vara mycket större för att gå före.
+  vs.forEach((list, i) => {
+    const v = normalize(variants[i]);
+    for (const a of list) if (normalize(a.name) === v) put(a.name, Math.round((a.nb_fan ?? 0) / 5));
+  });
+  const names = [...score].sort((a, b) => b[1] - a[1]).map(([n]) => n).slice(0, 4);
+  if (names.length && (direct.length || vs.some((l) => l.length))) {
+    try {
+      const all = JSON.parse(localStorage.getItem(ART_CACHE) ?? '{}');
+      all[ck] = { at: Date.now(), names };
+      localStorage.setItem(ART_CACHE, JSON.stringify(all));
+    } catch {}
+  }
+  return names;
+}
+
 export interface VinylRelease {
   id: number;
   title: string; // "Artist - Titel"
