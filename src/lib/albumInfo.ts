@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { normalize } from './match';
 import { PREVIEW } from './store';
-import { coverArtArchive, itunes, mbReleaseGroup, musicbrainzSpotify, spotifyIdFromUrl } from './albumLookup';
+import { cleanTitle, coverArtArchive, itunes, mbReleaseGroup, musicbrainzSpotify, spotifyIdFromUrl } from './albumLookup';
 
 // Omslag och Spotify-album per album (artist + titel). Telefonen frågar själv
 // iTunes, Odesli och MusicBrainz, eftersom appen inte har någon egen server.
@@ -126,16 +126,46 @@ async function findCover(artist: string, title: string): Promise<Entry> {
   return out;
 }
 
-/** Spotify: Odesli med Apple-länken, annars MusicBrainz-länkar. Bara när en skiva öppnas. */
+// Wikidata har Spotify-id för många album (egenskap P2205). Öppen, ingen nyckel.
+const wdPace = pacer(1000);
+async function wikidataSpotify(artist: string, title: string): Promise<string | null> {
+  const esc = (t: string) => t.replace(/\\/g, '').replace(/"/g, '\\"');
+  const q = `SELECT ?sp ?l ?pl WHERE {
+    SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org"; wikibase:api "EntitySearch";
+      mwapi:search "${esc(cleanTitle(title))}"; mwapi:language "en". ?a wikibase:apiOutputItem mwapi:item. }
+    ?a wdt:P2205 ?sp; wdt:P175 ?p. ?a rdfs:label ?l. ?p rdfs:label ?pl.
+  } LIMIT 200`;
+  const r = await wdPace(() => fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`));
+  if (!r.ok) return null;
+  const d = (await r.json()) as { results?: { bindings?: Record<string, { value: string }>[] } };
+  const na = normalize(artist);
+  const nt = normalize(cleanTitle(title));
+  for (const b of d.results?.bindings ?? []) {
+    const pl = normalize(b.pl?.value ?? '');
+    const l = normalize(cleanTitle(b.l?.value ?? ''));
+    const artistOk = pl === na || pl.includes(na) || na.includes(pl);
+    if (artistOk && l === nt && /^[A-Za-z0-9]{22}$/.test(b.sp?.value ?? '')) return b.sp.value;
+  }
+  return null;
+}
+
+/** Spotify: Odesli med Apple-länken, sedan Wikidata, sedan MusicBrainz-länkar.
+ *  Varje källa prövas för sig, så att en som inte svarar inte stoppar de andra. */
 async function findSpotify(artist: string, title: string, appleUrl: string | null | undefined): Promise<string | null> {
-  try {
-    if (appleUrl) {
-      const id = await spotifyFromOdesli(appleUrl);
+  const tries: (() => Promise<string | null>)[] = [
+    async () => (appleUrl ? spotifyFromOdesli(appleUrl) : null),
+    () => wikidataSpotify(artist, title),
+    async () => {
+      const group = await mbReleaseGroup(mbFetch, artist, title);
+      return group ? musicbrainzSpotify(mbFetch, group) : null;
+    },
+  ];
+  for (const t of tries) {
+    try {
+      const id = await t();
       if (id) return id;
-    }
-    const group = await mbReleaseGroup(mbFetch, artist, title);
-    if (group) return await musicbrainzSpotify(mbFetch, group);
-  } catch {}
+    } catch {}
+  }
   return null;
 }
 

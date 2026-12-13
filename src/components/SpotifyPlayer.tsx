@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Release } from '@/lib/types';
 import { useAlbumInfo } from '@/lib/albumInfo';
-import { PREVIEW } from '@/lib/store';
+import { PREVIEW, useStore } from '@/lib/store';
+import { spotifyIdFromUrl } from '@/lib/albumLookup';
 import { Info } from './ui';
 
 // Spotifys officiella iFrame Embed API. Spelaren förladdas när skivan öppnas och
@@ -43,6 +44,16 @@ function loadApi(): Promise<IFrameAPI> {
 
 export function SpotifyPlayer({ release }: { release: Release }) {
   const { spotifyAlbumId, done } = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl, spotifyAlbumId: release.spotifyAlbumId }, true);
+  const { dispatch } = useStore();
+  const [paste, setPaste] = useState('');
+  const [pasteMsg, setPasteMsg] = useState<string | null>(null);
+  const savePaste = () => {
+    const id = spotifyIdFromUrl(paste);
+    if (!id) return setPasteMsg('Det där ser inte ut som en länk till ett album på Spotify.');
+    dispatch({ type: 'setReleaseInfo', releaseId: release.id, patch: { spotifyAlbumId: id } });
+    setPaste('');
+    setPasteMsg(null);
+  };
   const host = useRef<HTMLDivElement>(null);
   const ctrl = useRef<Controller | null>(null);
   const wantPlay = useRef(false);
@@ -161,13 +172,32 @@ export function SpotifyPlayer({ release }: { release: Release }) {
             </button>
           ) : null}
           <a className={'btn ' + (canPlay ? 'btn-dark' : 'btn-green')} href={appUrl}>
-            Hela albumet i Spotify
+            {canPlay ? 'Hela albumet i Spotify' : 'Sök albumet i Spotify'}
           </a>
         </div>
       )}
       {PREVIEW && <p className="muted small">Spelaren fungerar i den riktiga appen, inte i förhandsvisningen.</p>}
       {!PREVIEW && !done && <p className="muted small">Letar efter albumet på Spotify …</p>}
-      {notFound && <p className="muted small">Albumet hittades inte direkt. Knappen söker efter det i Spotify-appen.</p>}
+      {notFound && (
+        <div className="paste-box">
+          <p className="muted small">
+            Appen hittade inte albumet själv. Så här kopplar du det: tryck på knappen ovan, leta upp albumet i Spotify, tryck på de tre prickarna, Dela, Kopiera länk. Kom tillbaka hit och klistra in länken.
+          </p>
+          <form
+            className="inline-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              savePaste();
+            }}
+          >
+            <input value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Klistra in Spotify-länk" aria-label="Spotify-länk till albumet" inputMode="url" />
+            <button type="submit" className="btn btn-green" disabled={!paste.trim()}>
+              Spara
+            </button>
+          </form>
+          {pasteMsg && <p className="status-box">{pasteMsg}</p>}
+        </div>
+      )}
       {failed && <p className="muted small">Spelaren kunde inte laddas. Hela albumet i Spotify fungerar ändå.</p>}
     </section>
   );
