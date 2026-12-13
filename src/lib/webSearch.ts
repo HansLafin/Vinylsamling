@@ -16,7 +16,7 @@ export async function deezerAlbums(q: string): Promise<SearchAlbum[]> {
   const out: SearchAlbum[] = [];
   for (const x of d?.data ?? []) {
     if (x.record_type && x.record_type !== 'album') continue;
-    if (/karaoke|tribute|originally performed|made famous/i.test(x.title)) continue;
+    if (/karaoke|tribute|originally performed|made famous|autobiogra|audiobook|ljudbok|hörbuch|h\u00f6rbuch|livre audio/i.test(x.title)) continue;
     const title = cleanTitle(x.title);
     const artist = x.artist?.name ?? 'Okänd artist';
     const k = normalize(artist) + '|' + normalize(title);

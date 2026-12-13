@@ -8,7 +8,7 @@ import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
 import { albumPrice, artistCandidates, type AlbumPrice, discogsBest, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
 import { DiscogsError } from '@/lib/discogs';
-import { knownSpotify } from '@/lib/albumInfo';
+import { SpotifyButton } from './SpotifyButton';
 import type { Profile } from '@/lib/types';
 import { Avatar, CloseButton, Cover, Info } from './ui';
 import { useAppUi } from './appui';
@@ -19,12 +19,6 @@ import { genitive } from '@/lib/text';
 
 type Result = { artists: SearchArtist[]; albums: SearchAlbum[]; source: 'MusicBrainz' | 'Deezer'; note?: string; suggest?: string[] };
 type Vinyl = { state: 'loading' | 'done' | 'error' | 'notoken'; list: VinylRelease[]; msg?: string };
-// I Sök öppnas skivan direkt i Spotify-appen: albumet om appen vet vilket det är, annars en sökning på artist och album.
-const spotifyLink = (artist: string, title: string) => {
-  const id = knownSpotify(artist, title);
-  return id ? `spotify:album:${id}` : `spotify:search:${encodeURIComponent(`${artist} ${title}`)}`;
-};
-
 type Best = { artist: string; albums: BestAlbum[]; note?: string };
 
 const key = (artist: string, title: string) => normalize(artist) + '|' + normalize(title);
@@ -403,16 +397,16 @@ export function SokTab() {
             {have && <span className="sbadge">{have === 'owned' ? 'Du äger den' : 'På din önskelista'}</span>}
           </span>
         </button>
-        <a className="play-round" href={spotifyLink(al.artist, al.title)} aria-label={`Öppna ${al.title} i Spotify`}>
+        <SpotifyButton className="play-round" artist={al.artist} title={al.title}>
           ▶
-        </a>
+        </SpotifyButton>
         </div>
         {isOpen && (
           <div className="sdetail">
             {friends.length > 0 && <p className="muted small">Ägs av {friends.map((p) => p.name).join(', ')}</p>}
-            <a className="btn btn-green btn-sm" href={spotifyLink(al.artist, al.title)}>
+            <SpotifyButton className="btn btn-green btn-sm" artist={al.artist} title={al.title} busyLabel="Letar upp albumet …">
               ▶ Öppna i Spotify
-            </a>
+            </SpotifyButton>
             {!have && (
               <div className="row-btns">
                 <button type="button" className="btn btn-green btn-sm" onClick={() => add(al, 'owned')}>

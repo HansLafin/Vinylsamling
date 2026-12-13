@@ -204,6 +204,27 @@ export function knownSpotify(artist: string, title: string): string | null {
   return mem.get(keyFor(artist, title))?.spotifyAlbumId ?? null;
 }
 
+/** Snabb väg till Spotify-albumet: en enda fråga till Wikidata (albumets titel, artistens namn och Spotify-id). */
+export async function quickSpotify(artist: string, title: string): Promise<string | null> {
+  const t = cleanTitle(title).replace(/["\\]/g, ' ');
+  const na = normalize(artist);
+  for (const lang of ['en', 'sv']) {
+    const q = `SELECT ?sp ?l WHERE { SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org"; wikibase:api "EntitySearch"; mwapi:search "${t}"; mwapi:language "${lang}"; mwapi:limit "20". ?album wikibase:apiOutputItem mwapi:item. } ?album wdt:P2205 ?sp ; wdt:P175 ?a . ?a rdfs:label ?l . FILTER(LANG(?l) = "en" || LANG(?l) = "sv") } LIMIT 40`;
+    const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' } });
+    if (!r.ok) continue;
+    const rows = ((await r.json()) as { results: { bindings: { sp: { value: string }; l: { value: string } }[] } }).results.bindings;
+    const hit = rows.find((b) => {
+      const a = normalize(b.l.value);
+      return a === na || a.includes(na) || na.includes(a);
+    });
+    if (hit && /^[A-Za-z0-9]{22}$/.test(hit.sp.value)) {
+      rememberSpotify(artist, title, hit.sp.value);
+      return hit.sp.value;
+    }
+  }
+  return null;
+}
+
 export function rememberSpotify(artist: string, title: string, id: string) {
   loadCache();
   const k = keyFor(artist, title);
