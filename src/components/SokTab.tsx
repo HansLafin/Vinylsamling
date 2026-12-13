@@ -5,7 +5,7 @@ import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
 import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
-import { albumPrice, type AlbumPrice, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
+import { albumPrice, type AlbumPrice, discogsBest, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
 import { DiscogsError } from '@/lib/discogs';
 import { SpotifyPlayer } from './SpotifyPlayer';
 import type { Profile } from '@/lib/types';
@@ -244,6 +244,27 @@ export function SokTab() {
     setVinyl(null);
     setSuggest(null);
     setPlaying(null);
+    // Med Discogs-nyckel: betyg från Discogs-användare (flest röster). Annars, eller om det inte går: MusicBrainz.
+    if (token) {
+      const n = ++seq.current;
+      setLoading(true);
+      setError(null);
+      discogsBest(fetch, token, t, (b) => {
+        if (n !== seq.current) return;
+        setLoading(false);
+        const rated = b.albums.filter((a) => a.rating !== null).length;
+        setBest({ artist: b.artist, albums: b.albums, note: b.done ? 'Betyg från Discogs användare, bäst först.' : `Hämtar betyg … (${rated} av ${b.albums.length})` });
+      })
+        .then((ok) => {
+          if (!ok && n === seq.current) mbBest(t);
+        })
+        .catch(() => n === seq.current && mbBest(t));
+      return;
+    }
+    mbBest(t);
+  };
+
+  const mbBest = (t: string) => {
     run(
       async () => {
         try {
@@ -331,7 +352,7 @@ export function SokTab() {
               {al.artist}
               {al.year ? ` · ${al.year}` : ''}
               {al.type !== 'Album' ? ` · ${al.type}` : ''}
-              {rating !== null && 'votes' in al ? ` · ★ ${rating.toFixed(1)} (${al.votes})` : ''}
+              {rating !== null && 'votes' in al ? ` · ★ ${rating.toFixed(1).replace('.', ',')} (${al.votes} röster)` : ''}
             </span>
             {have && <span className="sbadge">{have === 'owned' ? 'Du äger den' : 'På din önskelista'}</span>}
           </span>

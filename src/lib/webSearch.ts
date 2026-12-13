@@ -170,3 +170,93 @@ export async function albumPrice(f: Fetch, token: string, artist: string, title:
   priceMem.set(k, out);
   return out;
 }
+
+export interface RatedAlbum extends SearchAlbum {
+  rating: number | null;
+  votes: number;
+  thumb?: string | null;
+}
+
+const DC_BEST = 'myvinylworld.dcbest.v1';
+type BestCache = Record<string, { at: number; artist: string; albums: RatedAlbum[] }>;
+const readBest = (): BestCache => {
+  try {
+    return JSON.parse(localStorage.getItem(DC_BEST) ?? '{}') as BestCache;
+  } catch {
+    return {};
+  }
+};
+
+/** Viktat betyg: få röster räknas försiktigt (som 5 extra röster på 3,5). */
+export const weighted = (a: { rating: number | null; votes: number }) => (a.rating === null ? -1 : (a.votes * a.rating + 5 * 3.5) / (a.votes + 5));
+
+/**
+ * Artistens bästa album enligt Discogs-användarnas betyg (med din Discogs-nyckel).
+ * Albumen kommer först, betygen fylls i ett i taget (Discogs tillåter ungefär ett anrop i sekunden).
+ * Sparas i telefonen en vecka, så att nästa sökning går direkt.
+ */
+export async function discogsBest(f: Fetch, token: string, q: string, onUpdate: (b: { artist: string; albums: RatedAlbum[]; done: boolean }) => void): Promise<boolean> {
+  const ck = normalize(q);
+  const cache = readBest();
+  const hit = cache[ck];
+  if (hit && Date.now() - hit.at < 7 * 864e5) {
+    onUpdate({ artist: hit.artist, albums: hit.albums, done: true });
+    return true;
+  }
+  const s = await dget<{ results?: { id: number; title: string }[] }>(f, `/database/search?type=artist&per_page=5&q=${encodeURIComponent(q)}`, token);
+  const words = ck.split(' ').filter(Boolean);
+  const artist = (s.results ?? []).find((a) => words.every((w) => normalize(a.title).includes(w))) ?? s.results?.[0];
+  if (!artist) return false;
+  const name = artist.title.replace(/\s*\(\d+\)$/, '');
+  await sleep(1100);
+  const r = await dget<{
+    releases?: { id: number; type: string; role?: string; title: string; year?: number; main_release?: number; thumb?: string; artist?: string; stats?: { community?: { in_collection?: number } } }[];
+  }>(f, `/artists/${artist.id}/releases?sort=year&sort_order=asc&per_page=100`, token);
+  const skip = /live|greatest|best of|hits|collection|anthology|essential|singles|box|bootleg|interview|tribute/i;
+  const seen = new Set<string>();
+  const masters = (r.releases ?? [])
+    .filter((x) => x.type === 'master' && (x.role ?? 'Main') === 'Main' && x.main_release && !skip.test(x.title))
+    .filter((x) => {
+      const k = normalize(cleanTitle(x.title));
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .sort((a, b) => (b.stats?.community?.in_collection ?? 0) - (a.stats?.community?.in_collection ?? 0))
+    .slice(0, 18);
+  if (!masters.length) return false;
+  const albums: RatedAlbum[] = masters.map((m) => ({
+    mbid: `discogs-${m.id}`,
+    artist: name,
+    artistId: null,
+    title: cleanTitle(m.title),
+    year: m.year && m.year > 1800 ? m.year : null,
+    type: 'Album',
+    rating: null,
+    votes: 0,
+    thumb: m.thumb ?? null,
+  }));
+  const sorted = () => [...albums].sort((a, b) => weighted(b) - weighted(a) || (a.year ?? 9999) - (b.year ?? 9999));
+  onUpdate({ artist: name, albums: sorted(), done: false });
+  for (let i = 0; i < masters.length; i++) {
+    await sleep(1100);
+    try {
+      const x = await dget<{ rating?: { average?: number; count?: number } }>(f, `/releases/${masters[i].main_release}/rating`, token);
+      albums[i] = { ...albums[i], rating: x.rating?.count ? Number(x.rating.average ?? 0) : null, votes: x.rating?.count ?? 0 };
+    } catch (e) {
+      if (e instanceof DiscogsError && (e.kind === 'busy' || e.kind === 'auth')) break;
+    }
+    onUpdate({ artist: name, albums: sorted(), done: i === masters.length - 1 });
+  }
+  const final = sorted();
+  try {
+    const c = readBest();
+    c[ck] = { at: Date.now(), artist: name, albums: final };
+    // Högst 40 artister sparas.
+    const keys = Object.keys(c).sort((a, b) => c[b].at - c[a].at).slice(40);
+    for (const k of keys) delete c[k];
+    localStorage.setItem(DC_BEST, JSON.stringify(c));
+  } catch {}
+  onUpdate({ artist: name, albums: final, done: true });
+  return true;
+}
