@@ -42,7 +42,7 @@ export const GUIDES: Guide[] = [
       'Söker du på en artist visas artistens bästa album först. Kritikernas betyg visas med en stjärna när det finns.',
       'Tryck på ett album för att se pris och var du kan köpa det. Där finns också Jag äger den och Lägg till i önskelistan.',
       'Tryck ▶ för att öppna albumet i Spotify.',
-      'Vill du börja om trycker du den gröna knappen Rensa sökning under sökrutorna.',
+      'Vill du börja om trycker du den gröna knappen Rensa sökning högst upp till höger. Den följer med när du scrollar.',
     ],
   },
   {

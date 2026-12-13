@@ -54,6 +54,13 @@ function Shell() {
   const announceAdded = useCallback((id: string, status: 'owned' | 'wanted') => setJustAdded({ id, status, at: Date.now() }), []);
   const ui = useMemo(() => ({ tab, setTab, justAdded, announceAdded }), [tab, justAdded, announceAdded]);
 
+  // Safari på iPhone visar bara tryck-effekten (:active) om sidan lyssnar på touchstart.
+  useEffect(() => {
+    const noop = () => {};
+    document.addEventListener('touchstart', noop, { passive: true });
+    return () => document.removeEventListener('touchstart', noop);
+  }, []);
+
   // iPhone kan skjuta upp hela sidan (t.ex. efter tangentbord eller zoom på kartan) så att
   // menyn hamnar utanför skärmen. Sidan ska aldrig scrolla, bara vyerna inuti, så vi lägger tillbaka den.
   useEffect(() => {

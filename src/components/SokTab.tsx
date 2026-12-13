@@ -453,6 +453,13 @@ export function SokTab() {
 
   return (
     <div className="page">
+      {(q || qa || res || best || pick || error || suggest || vinyl || loading) && (
+        <div className="float-top">
+          <button type="button" className="btn btn-green btn-clear-search" onClick={clearAll}>
+            ✕ Rensa sökning
+          </button>
+        </div>
+      )}
       <h1 className="tab-title">Sök</h1>
       <section className="card search-card">
         <h2>
@@ -492,11 +499,6 @@ export function SokTab() {
             </button>
           </form>
         </div>
-        {(q || qa || res || best || pick || error || suggest || vinyl || loading) && (
-          <button type="button" className="btn btn-green btn-clear-search" onClick={clearAll}>
-            ✕ Rensa sökning
-          </button>
-        )}
       </section>
 
       {loading && <p className="status-box">Söker …</p>}

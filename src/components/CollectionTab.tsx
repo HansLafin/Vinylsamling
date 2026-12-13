@@ -117,7 +117,9 @@ export function CollectionTab() {
       />
 
       {view === 'tips' ? (
-        <TipsCard />
+        <div key="tips" className="view-swap">
+          <TipsCard />
+        </div>
       ) : (
         <>
 
@@ -186,7 +188,9 @@ export function CollectionTab() {
           </span>
       </div>
 
+      <div key={view} className="view-swap">
       <Gallery items={items} badge={seg === 'wanted' ? (v) => (v.record.myRating ? MY_RATING_LABEL[v.record.myRating] : null) : undefined} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
+      </div>
         </>
       )}
 
