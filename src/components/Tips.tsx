@@ -1,12 +1,12 @@
 'use client';
 // Tips för dig: högst upp i samlingen. Bygger på ditt eget betyg (Mycket bra / Bra / Dålig).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { visibleRecords } from '@/lib/selectors';
 import { normalize } from '@/lib/match';
 import { knownSpotify } from '@/lib/albumInfo';
 import { makeTips, type Tip } from '@/lib/tips';
-import { Cover, Info } from './ui';
+import { Cover, Info, scrollInView } from './ui';
 
 const key = (a: string, t: string) => normalize(a) + '|' + normalize(t);
 
@@ -35,6 +35,11 @@ export function TipsCard() {
   const sig = liked.map((l) => l.artist + l.weight).join(',');
   const [tips, setTips] = useState<Tip[] | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<string | null>(null);
+  const pickRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (picked) scrollInView(pickRef.current);
+  }, [picked]);
 
   useEffect(() => {
     if (!liked.length) return setTips(null);
@@ -49,10 +54,9 @@ export function TipsCard() {
 
   const rated = all.filter((v) => v.record.myRating).length;
   if (!liked.length) {
-    if (all.length < 3) return null;
+    if (all.length < 1) return <p className="empty">Lägg till skivor i samlingen först, så får du tips här.</p>;
     return (
       <section className="card tips">
-        <h2>Tips för dig</h2>
         <p className="muted small">
           {rated ? 'Ge några skivor betyget Mycket bra eller Bra, så får du tips här.' : 'Öppna en skiva och tryck Mycket bra, Bra eller Dålig under Mitt betyg. Då får du tips här på skivor du kan gilla.'}
         </p>
@@ -65,41 +69,61 @@ export function TipsCard() {
     setAdded((s) => new Set(s).add(key(t.artist, t.title)));
   };
 
+  const list = (tips ?? []).filter((t) => !owned.has(key(t.artist, t.title)) || added.has(key(t.artist, t.title)));
+  const sel = list.find((t) => key(t.artist, t.title) === picked) ?? null;
+  const spotify = (t: Tip) => {
+    const id = knownSpotify(t.artist, t.title);
+    return id ? `spotify:album:${id}` : `spotify:search:${encodeURIComponent(`${t.artist} ${t.title}`)}`;
+  };
+
   return (
-    <section className="card tips">
-      <h2>
-        Tips för dig <Info text="Bygger på ditt eget betyg. Fler album av artister du gillar, kritikernas bästa först, och liknande artister. Skivor du redan har och artister du gett Dålig visas inte." />
-      </h2>
-      {tips && tips.length === 0 && <p className="muted small">Letar efter tips …</p>}
-      <ul className="tip-row">
-        {(tips ?? []).filter((t) => !owned.has(key(t.artist, t.title)) || added.has(key(t.artist, t.title))).map((t) => {
+    <div className="tips">
+      <p className="muted small">
+        Skivor du kan gilla, utifrån ditt betyg. Tryck på en skiva för att lägga den på önskelistan, lyssna eller köpa.{' '}
+        <Info text="Fler album av artister du gillar, kritikernas bästa först, och liknande artister. Skivor du redan har och artister du gett Dålig visas inte." />
+      </p>
+      {sel && (
+        <section className="card tip-pick" ref={pickRef}>
+          <div className="tip-pick-head">
+            <b>{sel.title}</b>
+            <span className="muted small">{sel.artist}</span>
+            <span className="tip-why">{sel.why}</span>
+          </div>
+          <div className="row-btns">
+            {added.has(picked!) ? (
+              <span className="ok-text">✓ På önskelistan</span>
+            ) : (
+              <button type="button" className="btn btn-green btn-sm" onClick={() => want(sel)}>
+                ＋ Önskelista
+              </button>
+            )}
+            <a className="btn btn-green btn-sm" href={spotify(sel)}>
+              ▶ Spotify
+            </a>
+            <a className="btn btn-dark btn-sm" href={`https://www.tradera.com/search?q=${encodeURIComponent(`${sel.artist} ${sel.title} vinyl`)}`} target="_blank" rel="noreferrer">
+              Köp ↗
+            </a>
+          </div>
+        </section>
+      )}
+      {tips && list.length === 0 && <p className="status-box">Letar efter tips …</p>}
+      <ul className="gallery">
+        {list.map((t) => {
           const k = key(t.artist, t.title);
-          const id = knownSpotify(t.artist, t.title);
           return (
-            <li key={k} className="tip">
-              <Cover release={{ artist: t.artist, title: t.title }} />
-              <b>{t.title}</b>
-              <span className="muted small">{t.artist}</span>
-              <span className="tip-why">{t.why}</span>
-              <div className="tip-btns">
-                {added.has(k) ? (
-                  <span className="ok-text small">✓ På önskelistan</span>
-                ) : (
-                  <button type="button" className="btn btn-green btn-sm" onClick={() => want(t)}>
-                    ＋ Önskelista
-                  </button>
-                )}
-                <a className="play-round" href={id ? `spotify:album:${id}` : `spotify:search:${encodeURIComponent(`${t.artist} ${t.title}`)}`} aria-label={`Öppna ${t.title} i Spotify`}>
-                  ▶
-                </a>
-                <a className="btn btn-dark btn-sm" href={`https://www.tradera.com/search?q=${encodeURIComponent(`${t.artist} ${t.title} vinyl`)}`} target="_blank" rel="noreferrer">
-                  Köp ↗
-                </a>
-              </div>
+            <li key={k}>
+              <button type="button" className={'cell press' + (k === picked ? ' picked' : '')} onClick={() => setPicked(k === picked ? null : k)}>
+                <span className="cover-wrap">
+                  <Cover release={{ artist: t.artist, title: t.title }} />
+                  {added.has(k) && <span className="new-badge">✓</span>}
+                </span>
+                <span className="cell-artist">{t.artist}</span>
+                <span className="cell-title">{t.title}</span>
+              </button>
             </li>
           );
         })}
       </ul>
-    </section>
+    </div>
   );
 }

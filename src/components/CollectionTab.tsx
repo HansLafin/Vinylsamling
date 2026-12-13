@@ -2,7 +2,7 @@
 import { listText, prepareListShare, sendPreparedShare, type PreparedShare } from '@/lib/share';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { CONDITION_LABEL, CONDITION_ORDER, formatSek, visibleRecords } from '@/lib/selectors';
+import { CONDITION_LABEL, CONDITION_ORDER, visibleRecords } from '@/lib/selectors';
 import { activeKeys, applyFilters, countFor, filterLabel, searchList, sortList, SORT_LABEL, VALUE_LABEL, type FilterKey, type Filters, type SortKey } from '@/lib/filters';
 import type { Profile, RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Info, Segmented } from './ui';
@@ -29,11 +29,13 @@ export function CollectionTab() {
   const { data, me } = useStore();
   const { push } = useStack();
   const { justAdded } = useAppUi();
-  const [seg, setSeg] = useState<'owned' | 'wanted'>('owned');
+  const [view, setView] = useState<'owned' | 'wanted' | 'tips'>('owned');
+  const seg: 'owned' | 'wanted' = view === 'wanted' ? 'wanted' : 'owned';
+  const setSeg = setView;
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<Filters>({});
   const [sort, setSort] = useState<SortKey>('artist');
-  const [sheet, setSheet] = useState<'filter' | 'total' | null>(null);
+  const [sheet, setSheet] = useState<'filter' | null>(null);
   const [newId, setNewId] = useState<string | null>(null);
 
   const base = useMemo(() => visibleRecords(data, me.id, me.id, seg), [data, me.id, seg]);
@@ -84,15 +86,19 @@ export function CollectionTab() {
       {data.records.length === 0 && <Welcome />}
       <Segmented
         label="Samlingen"
-        value={seg}
-        onChange={setSeg}
+        value={view}
+        onChange={setView}
         options={[
           { value: 'owned', label: 'Äger' },
           { value: 'wanted', label: 'Önskelista' },
+          { value: 'tips', label: 'Tips' },
         ]}
       />
 
-      {seg === 'owned' && data.records.length > 0 && <TipsCard />}
+      {view === 'tips' ? (
+        <TipsCard />
+      ) : (
+        <>
 
       <div className="toolbar">
         <div className="search">
@@ -136,11 +142,6 @@ export function CollectionTab() {
           {shown.length} {shown.length === 1 ? 'skiva' : 'skivor'}
         </span>
         <span className="share-ctl">
-          {seg === 'owned' && (
-            <button type="button" className="link" onClick={() => setSheet('total')}>
-              Totalt värde
-            </button>
-          )}
             <button
               type="button"
               className="btn btn-green btn-sm"
@@ -165,6 +166,8 @@ export function CollectionTab() {
       </div>
 
       <Gallery items={items} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
+        </>
+      )}
 
       {sheet === 'filter' && (
         <FilterSheet
@@ -177,7 +180,6 @@ export function CollectionTab() {
           onClose={() => setSheet(null)}
         />
       )}
-      {sheet === 'total' && <TotalSheet onClose={() => setSheet(null)} onOpen={open} />}
     </div>
   );
 }
@@ -239,34 +241,6 @@ function FilterSheet({ list, filters, onPick, onClose }: { list: RecordView[]; f
   );
 }
 
-function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: RecordView) => void }) {
-  const { data, me } = useStore();
-  const owned = visibleRecords(data, me.id, me.id, 'owned');
-  const valued = owned.filter((v) => v.valuation);
-  const total = valued.reduce((s, v) => s + v.valuation!.valueSek, 0);
-  const top = [...valued].sort((a, b) => b.valuation!.valueSek - a.valuation!.valueSek)[0];
-  return (
-    <div className="sheet-bg" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-label="Totalt värde" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-head">
-          <h2>Totalt värde på samlingen</h2>
-          <CloseButton onClick={onClose} />
-        </div>
-        <p className="big-value">
-          {formatSek(total)}
-          <Info text={`Summan av dina värden för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte. Värdet sätter du på varje skiva under Värde & pris, själv eller med Discogs prisförslag.`} />
-        </p>
-        {top && (
-          <button type="button" className="row-link" onClick={() => onOpen(top)}>
-            Dyraste skivan: {top.release.artist} – {top.release.title}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Visas när samlingen är tom: första steget, och engångsflytten av Hans skivor. */
 function Welcome() {
   const { data, me, dispatch } = useStore();
   const { setTab } = useAppUi();
