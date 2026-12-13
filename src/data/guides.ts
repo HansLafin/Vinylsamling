@@ -197,6 +197,7 @@ export const GUIDES: Guide[] = [
       'Samlingen sparas i telefonen. Med den automatiska säkerhetskopian finns den också sparad på ett säkert ställe på nätet, så att du inte förlorar den om telefonen går sönder eller byts.',
       '## Kom igång, en gång',
       'Tryck på din bild uppe till vänster för att öppna Min profil. Under Automatisk säkerhetskopia skriver du din e-post och ditt lösenord och trycker Logga in. Den första kopian görs direkt.',
+      'Har du glömt lösenordet: skriv din e-post och tryck Glömt lösenordet? under Logga in. Du får ett mejl. Tryck på länken i mejlet, välj ett nytt lösenord och tryck Spara nytt lösenord. Öppna sedan appen från hemskärmen och logga in med det nya lösenordet.',
       '## Så fungerar den',
       'När du öppnar appen och det har gått ett dygn sedan förra kopian, görs en ny kopia av sig själv. Den nya kopian ersätter den förra, så det finns alltid bara en, den senaste.',
       'Under Min profil står när den senaste kopian gjordes och hur många skivor den har. Vill du göra en kopia direkt, till exempel efter att du lagt in många skivor, tryck Säkerhetskopiera nu.',

@@ -8,6 +8,7 @@ import { StackProvider, useStack, type View } from './stack';
 import { CollectionTab } from './CollectionTab';
 import { EditRecord, RecordDetail } from './RecordDetail';
 import { MyProfile } from './Profile';
+import { NewPassword } from './NewPassword';
 import { FotaTab, GuiderTab } from './OtherTabs';
 import { ButikerTab } from './ButikerTab';
 import { ImportPanel } from './Import';
@@ -169,6 +170,7 @@ export default function App() {
     <StoreProvider>
       <StartLink />
       <Shell />
+      <NewPassword />
     </StoreProvider>
   );
 }
