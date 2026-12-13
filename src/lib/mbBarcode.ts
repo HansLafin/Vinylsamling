@@ -2,7 +2,7 @@
 import type { Release } from './types';
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
-const UA = 'Vinylsamling/0.1 ( https://vinylsamling.netlify.app )';
+const UA = 'MyVinylWorld/0.2 ( https://github.com/HansLafin/Vinylsamling )';
 // I telefonen skickar webbläsaren sin egen User-Agent (en egen header skulle ge ett extra
 // CORS-anrop). På servern skickar vi appens namn, som MusicBrainz begär.
 const onServer = typeof window === 'undefined';

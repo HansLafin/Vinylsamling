@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Map as LMap, Marker } from 'leaflet';
 import { useStore } from '@/lib/store';
-import { dbEnabled } from '@/lib/db';
+import { PREVIEW } from '@/lib/store';
 import { fetchShops, km, SWEDEN, townPos, type Shop } from '@/lib/shops';
 import { CloseButton, Info } from './ui';
 
@@ -49,7 +49,7 @@ export function ButikerTab({ active }: { active: boolean }) {
       setFetchedAt(c.fetchedAt);
       return;
     }
-    if (!dbEnabled) {
+    if (PREVIEW) {
       setShops([]);
       setError('Kartan med butiker fungerar i den riktiga appen, inte i förhandsvisningen.');
       return;

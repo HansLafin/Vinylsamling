@@ -2,14 +2,12 @@
 import { SokTab } from './SokTab';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StoreProvider, useStore } from '@/lib/store';
-import { dbEnabled } from '@/lib/db';
-import { AuthGate } from './AuthGate';
 import { Icon, InfoProvider } from './ui';
 import { TurntableBg } from './Turntable';
 import { StackProvider, useStack, type View } from './stack';
 import { CollectionTab } from './CollectionTab';
 import { EditRecord, RecordDetail } from './RecordDetail';
-import { ComparePanel, FriendPage, MyProfile } from './Friends';
+import { MyProfile } from './Profile';
 import { FotaTab, GuiderTab } from './OtherTabs';
 import { ButikerTab } from './ButikerTab';
 import { ImportPanel } from './Import';
@@ -27,8 +25,6 @@ function renderView(v: View) {
   switch (v.kind) {
     case 'record': return <RecordDetail recordId={v.recordId} />;
     case 'edit': return <EditRecord recordId={v.recordId} />;
-    case 'friend': return <FriendPage friendId={v.friendId} />;
-    case 'compare': return <ComparePanel friendId={v.friendId} />;
     case 'profile': return <MyProfile />;
     case 'import': return <ImportPanel />;
   }
@@ -141,16 +137,25 @@ function ErrorBanner() {
 }
 
 export default function App() {
-  if (!dbEnabled) {
-    return (
-      <StoreProvider>
-        <Shell />
-      </StoreProvider>
-    );
-  }
   return (
-    <AuthGate>
+    <StoreProvider>
+      <StartLink />
       <Shell />
-    </AuthGate>
+    </StoreProvider>
   );
+}
+
+/** Engångslänk ?start=exempel: lägger in Hans exempelskivor i en tom samling. */
+function StartLink() {
+  const { data, dispatch } = useStore();
+  useEffect(() => {
+    const u = new URL(location.href);
+    if (u.searchParams.get('start') !== 'exempel') return;
+    u.searchParams.delete('start');
+    history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+    if (data.records.length) return;
+    import('@/data/testdata').then(({ hansStart }) => dispatch({ type: 'restore', data: hansStart() }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }

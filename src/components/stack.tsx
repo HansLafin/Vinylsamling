@@ -6,8 +6,6 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 export type View =
   | { kind: 'record'; recordId: string }
   | { kind: 'edit'; recordId: string }
-  | { kind: 'friend'; friendId: string }
-  | { kind: 'compare'; friendId: string }
   | { kind: 'profile' }
   | { kind: 'import' };
 

@@ -5,7 +5,7 @@ import { CONDITION_LABEL, CONDITION_ORDER } from '@/lib/selectors';
 import type { Condition, EditableField, Release } from '@/lib/types';
 import { lookupBarcode, type BarcodeHit } from '@/lib/mbBarcode';
 import { readBarcode } from '@/lib/barcode';
-import { dbEnabled } from '@/lib/db';
+import { PREVIEW } from '@/lib/store';
 import { Info } from './ui';
 import { FIELDS } from './RecordDetail';
 import { useAppUi } from './appui';
@@ -64,7 +64,7 @@ export function FotaTab() {
   const lookup = async (raw: string) => {
     const c = raw.replace(/\D/g, '');
     if (c.length < 8) return setMsg('Streckkoden ska vara 8–14 siffror.');
-    if (!dbEnabled) return setMsg('Uppslaget fungerar i den riktiga appen, inte i förhandsvisningen.');
+    if (PREVIEW) return setMsg('Uppslaget fungerar i den riktiga appen, inte i förhandsvisningen.');
     setCode(c);
     setBusy('Letar efter skivan …');
     setMsg(null);

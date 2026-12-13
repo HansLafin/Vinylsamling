@@ -7,7 +7,7 @@ import { normalize } from './match';
 // Behaviour-lärdomen: sök på artist + titel utan utgåveord, välj vanliga albumet före deluxe,
 // och returnera hellre "hittades inte" än fel album.
 
-export interface AlbumInfo {
+export interface LookupResult {
   coverUrl: string | null;
   spotifyAlbumId: string | null;
   /** Albumet hos Apple Music; telefonen kan själv fråga Odesli om Spotify med den. */
@@ -17,7 +17,10 @@ export interface AlbumInfo {
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-const UA = 'Vinylsamling/0.1 ( https://vinylsamling.netlify.app )';
+const UA = 'MyVinylWorld/0.2 ( https://github.com/HansLafin/Vinylsamling )';
+// I webbläsaren skickas ingen User-Agent (telefonen sätter sin egen, och huvudet ger extra CORS-frågor).
+const onServer = typeof window === 'undefined';
+const uaHeaders = (): Record<string, string> => (onServer ? { 'User-Agent': UA } : {});
 const EDITION = /\b(remaster(ed)?|deluxe|super deluxe|expanded|anniversary|edition|bonus|version|reissue)\b/i;
 
 export function cleanTitle(t: string): string {
@@ -57,9 +60,9 @@ export function pickItunes(results: ItunesAlbum[], artist: string, title: string
   return [...ok].sort((a, b) => score(a) - score(b))[0];
 }
 
-async function itunes(f: Fetch, artist: string, title: string, country: string): Promise<ItunesAlbum | null> {
+export async function itunes(f: Fetch, artist: string, title: string, country: string): Promise<ItunesAlbum | null> {
   const term = encodeURIComponent(`${artist} ${cleanTitle(title)}`);
-  const res = await f(`https://itunes.apple.com/search?term=${term}&entity=album&limit=25&country=${country}`, { headers: { 'User-Agent': UA } });
+  const res = await f(`https://itunes.apple.com/search?term=${term}&entity=album&limit=25&country=${country}`, { headers: uaHeaders() });
   if (!res.ok) return null;
   const data = (await res.json()) as { results?: ItunesAlbum[] };
   return pickItunes(data.results ?? [], artist, title);
@@ -71,18 +74,18 @@ export function spotifyIdFromUrl(u: string | undefined | null): string | null {
 }
 
 async function odesliSpotify(f: Fetch, itunesUrl: string): Promise<string | null> {
-  const res = await f(`https://api.song.link/v1-alpha.1/links?url=${encodeURIComponent(itunesUrl)}&userCountry=SE`, { headers: { 'User-Agent': UA } });
+  const res = await f(`https://api.song.link/v1-alpha.1/links?url=${encodeURIComponent(itunesUrl)}&userCountry=SE`, { headers: uaHeaders() });
   if (!res.ok) return null;
   const data = (await res.json()) as { linksByPlatform?: { spotify?: { url?: string } } };
   return spotifyIdFromUrl(data.linksByPlatform?.spotify?.url);
 }
 
 type ReleaseGroup = { id: string; title: string; score?: number; 'artist-credit'?: { name: string }[] };
-const MB_HEADERS = { 'User-Agent': UA, Accept: 'application/json' };
+const mbHeaders = () => ({ ...uaHeaders(), Accept: 'application/json' });
 
-async function mbReleaseGroup(f: Fetch, artist: string, title: string): Promise<ReleaseGroup | null> {
+export async function mbReleaseGroup(f: Fetch, artist: string, title: string): Promise<ReleaseGroup | null> {
   const q = encodeURIComponent(`releasegroup:"${cleanTitle(title)}" AND artist:"${artist}"`);
-  const res = await f(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=5`, { headers: MB_HEADERS });
+  const res = await f(`https://musicbrainz.org/ws/2/release-group/?query=${q}&fmt=json&limit=5`, { headers: mbHeaders() });
   if (!res.ok) return null;
   const data = (await res.json()) as { 'release-groups'?: ReleaseGroup[] };
   return (
@@ -93,15 +96,23 @@ async function mbReleaseGroup(f: Fetch, artist: string, title: string): Promise<
   );
 }
 
-async function coverArtArchive(f: Fetch, group: ReleaseGroup): Promise<string | null> {
+export async function coverArtArchive(f: Fetch, group: ReleaseGroup): Promise<string | null> {
   const url = `https://coverartarchive.org/release-group/${group.id}/front-500`;
+  if (!onServer)
+    // I webbläsaren: prova att ladda bilden i stället för en HEAD-fråga.
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(url);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
   const head = await f(url, { method: 'HEAD', redirect: 'manual' });
   return head.status >= 200 && head.status < 400 ? url : null;
 }
 
 /** MusicBrainz-utgåvor har ofta en länk till Spotify-albumet. */
-async function musicbrainzSpotify(f: Fetch, group: ReleaseGroup): Promise<string | null> {
-  const res = await f(`https://musicbrainz.org/ws/2/release?release-group=${group.id}&inc=url-rels&fmt=json&limit=50`, { headers: MB_HEADERS });
+export async function musicbrainzSpotify(f: Fetch, group: ReleaseGroup): Promise<string | null> {
+  const res = await f(`https://musicbrainz.org/ws/2/release?release-group=${group.id}&inc=url-rels&fmt=json&limit=50`, { headers: mbHeaders() });
   if (!res.ok) return null;
   const data = (await res.json()) as { releases?: { relations?: { url?: { resource?: string } }[] }[] };
   for (const r of data.releases ?? [])
@@ -155,8 +166,8 @@ async function spotifySearch(f: Fetch, artist: string, title: string, id: string
   return pickSpotify(d.albums?.items ?? [], artist, title)?.id ?? null;
 }
 
-export async function lookupAlbum(f: Fetch, artist: string, title: string, keys?: { spotifyId?: string; spotifySecret?: string }): Promise<AlbumInfo> {
-  const out: AlbumInfo = { coverUrl: null, spotifyAlbumId: null, appleUrl: null, source: [] };
+export async function lookupAlbum(f: Fetch, artist: string, title: string, keys?: { spotifyId?: string; spotifySecret?: string }): Promise<LookupResult> {
+  const out: LookupResult = { coverUrl: null, spotifyAlbumId: null, appleUrl: null, source: [] };
   if (keys?.spotifyId && keys.spotifySecret) {
     try {
       out.spotifyAlbumId = await spotifySearch(f, artist, title, keys.spotifyId, keys.spotifySecret);

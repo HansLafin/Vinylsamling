@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
-import { dbEnabled } from '@/lib/db';
+import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
 import type { Profile } from '@/lib/types';
 import { Avatar, CloseButton, Cover, Info } from './ui';
@@ -90,7 +90,7 @@ export function SokTab() {
       setError(null);
       return;
     }
-    if (!dbEnabled) {
+    if (PREVIEW) {
       setError('Sökningen fungerar i den riktiga appen, inte i förhandsvisningen.');
       return;
     }

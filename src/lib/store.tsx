@@ -1,29 +1,54 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
-import type { AppData, Condition, EditableField, Privacy, Profile, Release } from './types';
+import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import type { AppData, Condition, EditableField, Profile, Release, Settings } from './types';
 import { createTestData } from '@/data/testdata';
 import { normalize } from './match';
-import * as db from './db';
 
-// Två lägen: förhandsvisning (testdata i webbläsaren) och databas (Supabase).
-// I databasläget visas ändringen direkt och sparas sedan i databasen; därefter
-// läses allt om från databasen så att appen alltid visar det som faktiskt sparats.
-const KEY = 'vinylsamling.preview.v1';
+// Allt sparas i telefonen (localStorage). Ingen inloggning, inget konto, ingen databas.
+// Varje telefon har sin egen samling. Säkerhetskopia görs med en fil (se backup.ts).
+export const DATA_KEY = 'myvinylworld.data.v1';
+export const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === '1';
 
-type Action =
+export type Action =
   | { type: 'reset' }
-  | { type: 'load'; data: AppData }
-  | { type: 'updateRecord'; id: string; fields: Partial<Record<EditableField, string | number | null>>; condition?: Condition; conditionNote?: string; hiddenFromFriends?: boolean }
+  | { type: 'restore'; data: AppData }
+  | { type: 'updateRecord'; id: string; fields: Partial<Record<EditableField, string | number | null>>; condition?: Condition; conditionNote?: string }
   | { type: 'deleteRecord'; id: string }
+  | { type: 'moveRecord'; id: string; status: 'owned' | 'wanted' }
   | { type: 'addRecord'; id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition }
-  | { type: 'addWantedFrom'; id: string; releaseId: string }
   | { type: 'importMany'; rows: { id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition; conditionNote: string }[] }
   | { type: 'updateProfile'; patch: Partial<Pick<Profile, 'name' | 'bio' | 'hometown' | 'favoriteRecordId'>> }
-  | { type: 'updatePrivacy'; patch: Partial<Privacy> }
-  | { type: 'markSeen'; friendId: string }
-  | { type: 'createInvite'; id: string; code: string; validUntil?: string }
-  | { type: 'revokeInvite'; id: string }
-  | { type: 'removeFriend'; friendId: string };
+  | { type: 'updateSettings'; patch: Partial<Settings> }
+  | { type: 'setValue'; releaseId: string; valueSek: number; basis: string; source: string }
+  | { type: 'clearValue'; releaseId: string }
+  | { type: 'setReleaseInfo'; releaseId: string; patch: Partial<Pick<Release, 'discogsReleaseId' | 'spotifyAlbumId' | 'coverUrl' | 'mbReleaseGroupId'>> };
+
+const ME = 'me';
+
+export function emptyData(): AppData {
+  return {
+    version: 2,
+    meId: ME,
+    profiles: [
+      {
+        id: ME,
+        name: '',
+        bio: '',
+        hometown: '',
+        favoriteRecordId: null,
+        role: 'admin',
+        color: '#1db954',
+        privacy: { shareOwned: true, shareWanted: true, shareValues: false, shareCondition: true },
+      },
+    ],
+    releases: [],
+    records: [],
+    valuations: [],
+    priceHistory: [],
+    invites: [],
+    settings: {},
+  };
+}
 
 function addOne(s: AppData, id: string, release: Omit<Release, 'id'>, status: 'owned' | 'wanted', condition: Condition, conditionNote: string, now: string): AppData {
   // Återanvänd en befintlig pressning om den redan finns i katalogen.
@@ -40,195 +65,115 @@ function addOne(s: AppData, id: string, release: Omit<Release, 'id'>, status: 'o
   };
 }
 
-function reducer(s: AppData, a: Action): AppData {
+export function reducer(s: AppData, a: Action): AppData {
   const now = new Date().toISOString();
   switch (a.type) {
     case 'reset':
-      return createTestData();
-    case 'load':
+      return PREVIEW ? createTestData() : emptyData();
+    case 'restore':
       return a.data;
     case 'updateRecord':
       return {
         ...s,
         records: s.records.map((r) =>
-          r.id !== a.id || r.ownerId !== s.meId
+          r.id !== a.id
             ? r
             : {
                 ...r,
                 overrides: { ...r.overrides, ...a.fields } as typeof r.overrides,
                 condition: a.condition ?? r.condition,
                 conditionNote: a.conditionNote ?? r.conditionNote,
-                hiddenFromFriends: a.hiddenFromFriends ?? r.hiddenFromFriends,
               },
         ),
       };
     case 'deleteRecord':
-      return { ...s, records: s.records.filter((r) => !(r.id === a.id && r.ownerId === s.meId)) };
+      return { ...s, records: s.records.filter((r) => r.id !== a.id) };
+    case 'moveRecord':
+      return { ...s, records: s.records.map((r) => (r.id === a.id ? { ...r, status: a.status } : r)) };
     case 'addRecord':
       return addOne(s, a.id, a.release, a.status, a.condition, '', now);
     case 'importMany':
       return a.rows.reduce((acc, r) => addOne(acc, r.id, r.release, r.status, r.condition, r.conditionNote, now), s);
-    case 'addWantedFrom':
-      if (s.records.some((r) => r.ownerId === s.meId && r.releaseId === a.releaseId)) return s;
-      return { ...s, records: [...s.records, { id: a.id, ownerId: s.meId, releaseId: a.releaseId, status: 'wanted', condition: 'inte_bedomt', conditionNote: '', overrides: {}, hiddenFromFriends: false, createdAt: now }] };
     case 'updateProfile':
       return { ...s, profiles: s.profiles.map((p) => (p.id === s.meId ? { ...p, ...a.patch } : p)) };
-    case 'updatePrivacy':
-      return { ...s, profiles: s.profiles.map((p) => (p.id === s.meId ? { ...p, privacy: { ...p.privacy, ...a.patch } } : p)) };
-    case 'markSeen':
-      return { ...s, profiles: s.profiles.map((p) => (p.id === a.friendId ? { ...p, lastSeenByMe: now } : p)) };
-    case 'createInvite':
-      return { ...s, invites: [...s.invites, { id: a.id, code: a.code, createdAt: now, validUntil: a.validUntil ?? new Date(Date.now() + 7 * 864e5).toISOString(), usedBy: null, revoked: false }] };
-    case 'revokeInvite':
-      return { ...s, invites: s.invites.map((i) => (i.id === a.id ? { ...i, revoked: true } : i)) };
-    case 'removeFriend':
-      if (a.friendId === s.meId) return s;
-      return { ...s, profiles: s.profiles.filter((p) => p.id !== a.friendId), records: s.records.filter((r) => r.ownerId !== a.friendId) };
+    case 'updateSettings':
+      return { ...s, settings: { ...s.settings, ...a.patch } };
+    case 'setValue': {
+      const day = now.slice(0, 10);
+      const v = { releaseId: a.releaseId, preliminary: false, valueSek: Math.round(a.valueSek), period: day, basis: a.basis, checkedAt: now };
+      const last = s.priceHistory.filter((p) => p.releaseId === a.releaseId).sort((x, y) => x.date.localeCompare(y.date)).at(-1);
+      // Prishistorik: en punkt när värdet ändras (högst en per dag).
+      const history =
+        last && last.valueSek === v.valueSek
+          ? s.priceHistory
+          : [...s.priceHistory.filter((p) => !(p.releaseId === a.releaseId && p.date === day)), { releaseId: a.releaseId, date: day, valueSek: v.valueSek, source: a.source }];
+      return { ...s, valuations: [...s.valuations.filter((x) => x.releaseId !== a.releaseId), v], priceHistory: history };
+    }
+    case 'clearValue':
+      return { ...s, valuations: s.valuations.filter((x) => x.releaseId !== a.releaseId) };
+    case 'setReleaseInfo':
+      return { ...s, releases: s.releases.map((r) => (r.id === a.releaseId ? { ...r, ...a.patch } : r)) };
   }
+}
+
+/** Läser samlingen från telefonen. Äldre format (version 1) tas med. */
+export function parseData(raw: unknown): AppData | null {
+  const d = raw as AppData | null;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.records) || !Array.isArray(d.releases) || !Array.isArray(d.profiles)) return null;
+  const base = emptyData();
+  const meId = typeof d.meId === 'string' && d.profiles.some((p) => p.id === d.meId) ? d.meId : null;
+  const me = (meId && d.profiles.find((p) => p.id === meId)) || base.profiles[0];
+  const id = meId ?? ME;
+  return {
+    ...base,
+    meId: id,
+    profiles: [{ ...base.profiles[0], ...me, id }],
+    releases: d.releases,
+    // Bara egna skivor; vännernas skivor från den gamla versionen tas inte med.
+    records: d.records.filter((r) => r.ownerId === id).map((r) => ({ ...r, hiddenFromFriends: false })),
+    valuations: Array.isArray(d.valuations) ? d.valuations : [],
+    priceHistory: Array.isArray(d.priceHistory) ? d.priceHistory : [],
+    invites: [],
+    settings: d.settings && typeof d.settings === 'object' ? d.settings : {},
+  };
 }
 
 function loadLocal(): AppData {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(DATA_KEY);
     if (raw) {
-      const d = JSON.parse(raw) as AppData;
-      if (d && d.version === 1) return d;
+      const d = parseData(JSON.parse(raw));
+      if (d) return d;
     }
   } catch {}
-  return createTestData();
+  return PREVIEW ? createTestData() : emptyData();
 }
-
-export type Mode = 'preview' | 'database';
 
 interface Ctx {
   data: AppData;
   me: Profile;
-  mode: Mode;
   dispatch: (a: Action) => void;
-  /** Skapar en inbjudan och ger tillbaka koden (visas bara en gång). */
-  createInvite: () => Promise<{ id: string; code: string }>;
   error: string | null;
   clearError: () => void;
-  reload: () => Promise<void>;
 }
 const StoreCtx = createContext<Ctx | null>(null);
 
-/** Förhandsvisning: testdata som sparas i webbläsaren. */
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, dispatch] = useReducer(reducer, undefined, loadLocal);
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(data));
-    } catch {}
-  }, [data]);
-  const me = data.profiles.find((p) => p.id === data.meId)!;
-  const value = useMemo<Ctx>(
-    () => ({
-      data,
-      me,
-      mode: 'preview',
-      dispatch,
-      createInvite: async () => {
-        const code = uid().replace(/-/g, '').slice(0, 24);
-        const id = uid();
-        dispatch({ type: 'createInvite', id, code });
-        return { id, code };
-      },
-      error: null,
-      clearError: () => {},
-      reload: async () => {},
-    }),
-    [data, me],
-  );
-  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
-}
-
-async function remote(s: AppData, a: Action): Promise<void> {
-  switch (a.type) {
-    case 'updateRecord': {
-      const cur = s.records.find((r) => r.id === a.id && r.ownerId === s.meId);
-      if (cur) await db.updateRecord(a.id, cur, a.fields, a);
-      return;
-    }
-    case 'deleteRecord': return db.deleteRecord(a.id);
-    case 'addRecord': return db.addRecord(a.id, a.release, a.status, a.condition);
-    case 'importMany':
-      for (const r of a.rows) await db.addRecord(r.id, r.release, r.status, r.condition, r.conditionNote);
-      return;
-    case 'addWantedFrom': return db.addWanted(a.id, a.releaseId);
-    case 'updateProfile': return db.updateProfile(s.meId, a.patch);
-    case 'updatePrivacy': return db.updatePrivacy(s.meId, a.patch);
-    case 'markSeen': return db.markSeen(a.friendId);
-    case 'revokeInvite': return db.revokeInvite(a.id);
-    case 'removeFriend': return db.removeFriend(a.friendId);
-    default: return;
-  }
-}
-
-/** Databasläget: samma åtgärder, sparade i Supabase. */
-export function DbStoreProvider({ userId, initial, children }: { userId: string; initial: AppData; children: ReactNode }) {
-  const [data, local] = useReducer(reducer, initial);
   const [error, setError] = useState<string | null>(null);
-  const reload = useCallback(async () => {
-    try {
-      local({ type: 'load', data: await db.loadAll(userId) });
-    } catch (e) {
-      setError(db.friendlyError(e));
-    }
-  }, [userId]);
-
-  // Textfält i profilen sparas när man slutat skriva en stund.
-  const [pending, setPending] = useState<Action | null>(null);
   useEffect(() => {
-    if (!pending) return;
-    const snapshot = data;
-    const t = setTimeout(() => {
-      remote(snapshot, pending).catch((e) => {
-        setError(db.friendlyError(e));
-        reload();
-      });
-      setPending(null);
-    }, 700);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending]);
-
-  const dispatch = useCallback(
-    (a: Action) => {
-      if (a.type === 'reset' || a.type === 'load') return;
-      local(a);
-      if (a.type === 'updateProfile') {
-        setPending((p) => (p && p.type === 'updateProfile' ? { ...a, patch: { ...p.patch, ...a.patch } } : a));
-        return;
-      }
-      remote(data, a)
-        .then(() => (a.type === 'markSeen' ? undefined : reload()))
-        .catch((e) => {
-          setError(db.friendlyError(e));
-          reload();
-        });
-    },
-    [data, reload],
-  );
-
-  const me = data.profiles.find((p) => p.id === userId)!;
-  const value = useMemo<Ctx>(
-    () => ({
-      data,
-      me,
-      mode: 'database',
-      dispatch,
-      createInvite: async () => {
-        const inv = await db.createInvite();
-        local({ type: 'createInvite', id: inv.id, code: inv.code, validUntil: inv.validUntil });
-        return { id: inv.id, code: inv.code };
-      },
-      error,
-      clearError: () => setError(null),
-      reload,
-    }),
-    [data, me, dispatch, error, reload],
-  );
+    try {
+      localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    } catch {
+      setError('Telefonen kunde inte spara. Gör en säkerhetskopia under Min profil.');
+    }
+  }, [data]);
+  // Be webbläsaren att inte rensa samlingen när telefonen får ont om plats.
+  useEffect(() => {
+    navigator.storage?.persist?.().catch(() => {});
+  }, []);
+  const me = data.profiles.find((p) => p.id === data.meId)!;
+  const value = useMemo<Ctx>(() => ({ data, me, dispatch, error, clearError: () => setError(null) }), [data, me, error]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
 

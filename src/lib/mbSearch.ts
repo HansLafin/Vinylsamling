@@ -1,13 +1,13 @@
 import { normalize } from './match';
 
 // Sök i MusicBrainz (öppen databas, ingen nyckel). Anropas direkt från telefonen,
-// eftersom MusicBrainz inte svarar Netlifys servrar.
+// eftersom appen inte har någon egen server.
 // MusicBrainz tillåter ungefär ett anrop per sekund och kräver en egen User-Agent.
 // Svarar de 503 (upptaget) stoppar vi och säger det, vi försöker inte runt det.
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-const UA = 'Vinylsamling/0.1 ( https://vinylsamling.netlify.app )';
+const UA = 'MyVinylWorld/0.2 ( https://github.com/HansLafin/Vinylsamling )';
 // I telefonen skickar webbläsaren sin egen User-Agent (en egen header skulle ge ett extra
 // CORS-anrop). På servern skickar vi appens namn, som MusicBrainz begär.
 const onServer = typeof window === 'undefined';

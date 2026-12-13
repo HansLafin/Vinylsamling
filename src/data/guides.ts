@@ -56,54 +56,48 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
-    title: 'Så räknas värdet',
+    title: 'Så sätts värdet',
     paragraphs: [
-      'Värdet bygger på verkliga sålda priser för just din pressning, inte på vad folk begär i annonser.',
-      'Källorna är Discogs försäljningsstatistik och Traderas sålda slutpriser. eBay används bara om tillgången till eBays sålda priser har godkänts. Priser i andra valutor räknas om till kronor med ECB:s dagskurs.',
-      'Resultatet är ett medianpris över tid, och perioden står alltid med. Tryck på i-ikonen vid värdet för att se hur det räknats fram.',
-      'Först visas ett preliminärt värde direkt. Det byts automatiskt mot det fullständiga värdet när det är klart.',
-      'Värdet uppdateras varje måndag. Ditt skick ändrar inte värdet automatiskt.',
+      'Appen hittar aldrig på priser. Under Värde & pris på varje skiva skriver du in värdet själv, eller hämtar ett prisförslag från Discogs.',
+      'Discogs prisförslag bygger på Discogs försäljningar för just den pressningen och det skicket. Det kräver en egen gratis Discogs-nyckel under Min profil. Priser i andra valutor räknas om till kronor med ECB:s referenskurs.',
+      'Discogs priser visas bara nyhämtade och sparas inte. Väljer du att använda prisförslaget sparas det som ditt eget värde med datum.',
+      'Vill du se sålda priser på Tradera finns en länk under Värde & pris.',
     ],
   },
   {
     title: 'Prishistorik',
     paragraphs: [
-      'Varje gång värdet uppdateras sparas en punkt i skivans prishistorik. Historiken blir alltså längre och säkrare med tiden.',
-      'Ett helt år bakåt går oftast inte att få fram. Discogs ger inga datum för sina värden, och för en viss pressning finns ofta bara några få daterade försäljningar.',
+      'Varje gång du ändrar värdet på en skiva sparas en punkt i skivans prishistorik, högst en per dag. Historiken blir längre med tiden.',
       'Appen hittar aldrig på priser för att fylla ut historiken.',
     ],
   },
   {
-    title: 'Skivmässor',
+    title: 'Säkerhetskopia',
     paragraphs: [
-      'Under Butiker finns en kalender med skivmässor. Du kan slå på en påminnelse för mässor i din region.',
-      'Datum och tider kan ändras. Kontrollera alltid hos arrangören innan du reser.',
-      'Ta med önskelistan. Appen visar vilka skivor du letar efter och vad de brukar säljas för.',
+      'Samlingen sparas bara i den här telefonen. Det finns inget konto och ingen inloggning.',
+      'Gör en säkerhetskopia ibland under Min profil, och spara filen i iCloud Drive eller Filer. Byter du telefon öppnar du appen där och väljer Återställ från fil.',
+      'Tar du bort appen eller rensar Safaris webbplatsdata försvinner samlingen, om du inte har en säkerhetskopia.',
     ],
   },
   {
-    title: 'Vänner och integritet',
+    title: 'Dela samlingen och önskelistan',
     paragraphs: [
-      'Appen har högst sex konton: administratören och upp till fem inbjudna vänner. Varje person har en egen samling och önskelista. Ingen kan ändra någon annans skivor.',
-      'Under Min profil väljer du vad vänner ser. Ditt värde är dolt som standard. Dina foton är alltid privata. En enskild skiva kan döljas i Ändra uppgifter.',
-      'Reglerna gäller i databasen, inte bara i appen. Ingen kan läsa dina dolda uppgifter, inte ens genom att anropa databasen direkt.',
+      'Både under Samling och under Önskelista finns Dela via SMS. Den skickar artist, titel och år för hela listan, aldrig värden eller anteckningar.',
+      'En kompis kan öppna samma webbadress och få en helt egen, tom samling. Era samlingar är helt oberoende av varandra.',
     ],
   },
   {
     title: 'Vad appen sparar',
     paragraphs: [
-      'Appen sparar ditt namn, din e-postadress för inloggning, din profil, dina skivor med pressningsuppgifter, skick och foton, samt värden och prishistorik för pressningarna.',
-      'Uppgifterna ligger i en databas hos Supabase inom EU. Foton ligger i ett privat lagringsutrymme som bara du kommer åt.',
-      'Appen hämtar uppgifter från Discogs, MusicBrainz, Tradera, Spotify, Google Maps och ECB. Foton läses av med Claude från Anthropic. Inget säljs vidare och appen har ingen reklam.',
-      'Under Min profil kan du exportera all din data och radera ditt konto.',
+      'Allt du skriver in sparas bara i telefonen: ditt namn, din hemort, dina skivor, skick, värden och prishistorik, och din Discogs-nyckel om du lagt in en.',
+      'Appen hämtar uppgifter från MusicBrainz (sökning och streckkoder), Apple (omslag), Spotify (spelaren), Odesli (Spotify-länkar), OpenStreetMap (butiker och karta), Discogs (priser, med din nyckel) och ECB (växelkurser). Inget säljs vidare och appen har ingen reklam.',
     ],
   },
   {
     title: 'Om appen',
     paragraphs: [
-      'MyVinylWorld är en privat app för en liten grupp vänner. Den är inte kommersiell.',
+      'MyVinylWorld är en privat app. Den är inte kommersiell.',
       "This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs.",
-      'Prisuppgifter från Tradera visas med länk till Tradera.',
     ],
   },
 ];
