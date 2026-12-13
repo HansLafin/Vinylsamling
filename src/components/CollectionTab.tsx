@@ -25,6 +25,8 @@ export function ProfileRow() {
   );
 }
 
+const SORT_KEY = 'myvinylworld.sort.v1';
+
 export function CollectionTab() {
   const { data, me } = useStore();
   const { push } = useStack();
@@ -34,7 +36,26 @@ export function CollectionTab() {
   const setSeg = setView;
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<Filters>({});
-  const [sort, setSort] = useState<SortKey>('artist');
+  // Egen sortering för Äger och Önskelista. Önskelistan visar ditt betyg först om du inte valt något annat.
+  // Valet sparas i telefonen.
+  const [sorts, setSorts] = useState<Record<'owned' | 'wanted', SortKey>>(() => {
+    const def = { owned: 'artist' as SortKey, wanted: 'mine' as SortKey };
+    try {
+      const v = JSON.parse(localStorage.getItem(SORT_KEY) ?? 'null');
+      return { owned: v?.owned in SORT_LABEL ? v.owned : def.owned, wanted: v?.wanted in SORT_LABEL ? v.wanted : def.wanted };
+    } catch {
+      return def;
+    }
+  });
+  const sort = sorts[seg];
+  const setSort = (k: SortKey) =>
+    setSorts((cur) => {
+      const next = { ...cur, [seg]: k };
+      try {
+        localStorage.setItem(SORT_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   const [sheet, setSheet] = useState<'filter' | null>(null);
   const [newId, setNewId] = useState<string | null>(null);
 
