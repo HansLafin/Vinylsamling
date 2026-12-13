@@ -5,7 +5,7 @@ import { uid, useStore } from '@/lib/store';
 import { normalize } from '@/lib/match';
 import { PREVIEW } from '@/lib/store';
 import { bestAlbums, Busy, findArtists, searchAll, type BestAlbum, type SearchAlbum, type SearchArtist } from '@/lib/mbSearch';
-import { albumPrice, type AlbumPrice, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
+import { albumPrice, type AlbumPrice, discogsBest, deezerAlbums, deezerArtists, deezerBest, discogsPrices, discogsVinyl, type VinylRelease } from '@/lib/webSearch';
 import { DiscogsError } from '@/lib/discogs';
 import { SpotifyPlayer } from './SpotifyPlayer';
 import type { Profile } from '@/lib/types';
@@ -204,7 +204,7 @@ export function SokTab() {
         }
         const dz = await dzP;
         if (mb) return { ...mb, albums: mergeByPopularity(mb.albums, dz) };
-        if (dz.length) return { artists: [], albums: dz, source: 'Deezer', note: busyMb ? 'Musikdatabasen MusicBrainz svarade inte, så träffarna kommer från Deezer.' : undefined };
+        if (dz.length) return { artists: [], albums: dz, source: 'Deezer', note: undefined };
         if (busyMb) throw new Busy('upptaget');
         return { artists: [], albums: [], source: 'MusicBrainz', suggest: await deezerArtists(t).catch(() => []) };
       },
@@ -244,6 +244,27 @@ export function SokTab() {
     setVinyl(null);
     setSuggest(null);
     setPlaying(null);
+    // Med Discogs-nyckel: betyg från Discogs-användare (flest röster). Annars, eller om det inte går: MusicBrainz.
+    if (token) {
+      const n = ++seq.current;
+      setLoading(true);
+      setError(null);
+      discogsBest(fetch, token, t, (b) => {
+        if (n !== seq.current) return;
+        setLoading(false);
+        const rated = b.albums.filter((a) => a.rating !== null).length;
+        setBest({ artist: b.artist, albums: b.albums, note: b.done ? 'Betyg från Discogs användare, bäst först.' : `Hämtar betyg … (${rated} av ${b.albums.length})` });
+      })
+        .then((ok) => {
+          if (!ok && n === seq.current) mbBest(t);
+        })
+        .catch(() => n === seq.current && mbBest(t));
+      return;
+    }
+    mbBest(t);
+  };
+
+  const mbBest = (t: string) => {
     run(
       async () => {
         try {
@@ -268,7 +289,7 @@ export function SokTab() {
           const dz = await deezerBest(t).catch(() => null);
           if (!dz || !dz.albums.length) throw e;
           const a: SearchArtist = { mbid: 'deezer', name: dz.artist, info: null };
-          return { artists: [a], fuzzy: false, alt: [], chosen: { a, b: { artist: dz.artist, albums: dz.albums.map((x) => ({ ...x, rating: null, votes: 0 })), note: 'Musikdatabasen MusicBrainz svarade inte. Här är artistens mest sparade album på Deezer i stället.' }, votes: 0 } };
+          return { artists: [a], fuzzy: false, alt: [], chosen: { a, b: { artist: dz.artist, albums: dz.albums.map((x) => ({ ...x, rating: null, votes: 0 })), note: 'Sorterade efter hur populära de är.' }, votes: 0 } };
         }
       },
       (d) => {
@@ -331,7 +352,7 @@ export function SokTab() {
               {al.artist}
               {al.year ? ` · ${al.year}` : ''}
               {al.type !== 'Album' ? ` · ${al.type}` : ''}
-              {rating !== null && 'votes' in al ? ` · ★ ${rating.toFixed(1)} (${al.votes})` : ''}
+              {rating !== null && 'votes' in al ? ` · ★ ${rating.toFixed(1).replace('.', ',')} (${al.votes} röster)` : ''}
             </span>
             {have && <span className="sbadge">{have === 'owned' ? 'Du äger den' : 'På din önskelista'}</span>}
           </span>
@@ -380,11 +401,11 @@ export function SokTab() {
       <h1 className="tab-title">Sök</h1>
       <section className="card search-card">
         <h2>
-          Sök skivor på nätet <Info text="Svaren kommer från MusicBrainz (öppen musikdatabas), Discogs, Deezer, Tradera och Blocket. Felstavningar går bra, appen föreslår vad du kanske menade. Tryck på ett album för att lyssna, lägga till det eller leta hos butikerna." />
+          Sök skivor på nätet <Info text="Appen letar i flera öppna musikdatabaser och hos Discogs, Tradera och Blocket. Felstavningar går bra, appen föreslår vad du kanske menade. Tryck på ett album för att lyssna, lägga till det eller leta hos butikerna." />
         </h2>
         <div className="subcard">
           <h3>
-            Artistens bästa album <Info text="Visar artistens studioalbum sorterade efter betyg från MusicBrainz användare. Album med få röster räknas försiktigt." />
+            Artistens bästa album <Info text="Visar artistens studioalbum, bäst först, efter vad andra skivsamlare tycker. Album med få röster räknas försiktigt." />
           </h3>
           <form
             className="search-row"
@@ -452,7 +473,7 @@ export function SokTab() {
           <div className="sheet-head">
             <h2>
               {best.artist ? `${genitive(best.artist)} bästa album` : 'Bästa album'}{' '}
-              <Info text="Studioalbum sorterade efter betyg från MusicBrainz användare, bäst först. Album med få röster räknas försiktigt. Tryck på ett album för att lyssna eller lägga till det." />
+              <Info text="Studioalbum, bäst först, efter vad andra skivsamlare tycker. Album med få röster räknas försiktigt. Tryck på ett album för att lyssna eller lägga till det." />
             </h2>
             <CloseButton onClick={() => setBest(null)} />
           </div>
@@ -475,7 +496,7 @@ export function SokTab() {
             )}
             <section className="card">
               <h2>
-                Album <Info text={`Albumen som matchar din sökning, LP-album först. Källa: ${res.source}. Tryck på ett album för att lyssna, lägga till det eller leta hos butikerna.`} />
+                Album <Info text={`Albumen som matchar din sökning, LP-album först. Tryck på ett album för att lyssna, lägga till det eller leta hos butikerna.`} />
               </h2>
               {res.note && <p className="muted small">{res.note}</p>}
               {res.albums.length === 0 && res.artists.length === 0 ? (

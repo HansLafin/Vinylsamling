@@ -340,7 +340,7 @@ export function FotaTab() {
             <span className="muted">{vals.artist || 'Artist saknas'}</span>
             {chosen && (
               <button type="button" className="textlink" onClick={() => setShowCands(!showCands)}>
-                {ranked.length > 1 ? `Utgåva 1 av ${ranked.length} möjliga · byt` : 'Källa: ' + (chosen.c.source ?? '')}
+                {ranked.length > 1 ? `Utgåva 1 av ${ranked.length} möjliga · byt` : 'Hittad automatiskt · ändra nedan om något är fel'}
               </button>
             )}
           </div>
