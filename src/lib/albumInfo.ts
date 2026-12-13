@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { normalize } from './match';
 import { mbFetchBackground as mbFetch } from './mbFetch';
+import { jsonp } from './jsonp';
 import { PREVIEW } from './store';
 import { cleanTitle, coverArtArchive, itunes, mbReleaseGroup, musicbrainzSpotify, spotifyIdFromUrl } from './albumLookup';
 
@@ -64,34 +65,6 @@ function pacer(gapMs: number) {
 const itunesPace = pacer(3200); // iTunes tillåter ungefär 20 frågor i minuten
 const odesliPace = pacer(6500); // Odesli ungefär 10 i minuten
 
-// iTunes svarar webbläsare via JSONP (en skript-tagg med en callback).
-let jsonpN = 0;
-function jsonp(url: string): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const name = `__mvwItunes${++jsonpN}`;
-    const s = document.createElement('script');
-    const w = window as unknown as Record<string, unknown>;
-    const done = () => {
-      clearTimeout(timer);
-      delete w[name];
-      s.remove();
-    };
-    const timer = setTimeout(() => {
-      done();
-      reject(new Error('iTunes svarade inte'));
-    }, 15000);
-    w[name] = (d: unknown) => {
-      done();
-      resolve(d);
-    };
-    s.onerror = () => {
-      done();
-      reject(new Error('iTunes svarade inte'));
-    };
-    s.src = `${url}&callback=${name}`;
-    document.head.appendChild(s);
-  });
-}
 const itunesFetch = (url: string) =>
   itunesPace(async () => new Response(JSON.stringify(await jsonp(url)), { headers: { 'Content-Type': 'application/json' } }));
 
