@@ -1,6 +1,6 @@
 'use client';
 import { listText, prepareListShare, sendPreparedShare, type PreparedShare } from '@/lib/share';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, visibleRecords } from '@/lib/selectors';
 import { activeKeys, applyFilters, countFor, filterLabel, searchList, sortList, SORT_LABEL, type FilterKey, type Filters, type SortKey } from '@/lib/filters';
@@ -36,6 +36,15 @@ export function CollectionTab() {
   const { push } = useStack();
   const { justAdded } = useAppUi();
   const [view, setView] = useState<'owned' | 'wanted' | 'tips'>('owned');
+  // Åt vilket håll listan glider in: från höger när du går åt höger (Äger → Tips), annars från vänster.
+  const ORDER = ['owned', 'wanted', 'tips'];
+  const prevView = useRef(view);
+  const fromLeft = useRef(false);
+  if (prevView.current !== view) {
+    fromLeft.current = ORDER.indexOf(view) < ORDER.indexOf(prevView.current);
+    prevView.current = view;
+  }
+  const swapClass = 'view-swap' + (fromLeft.current ? ' from-left' : '');
   const seg: 'owned' | 'wanted' = view === 'wanted' ? 'wanted' : 'owned';
   const setSeg = setView;
   const [q, setQ] = useState('');
@@ -121,7 +130,7 @@ export function CollectionTab() {
       />
 
       {view === 'tips' ? (
-        <div key="tips" className="view-swap">
+        <div key="tips" className={swapClass}>
           <TipsCard />
         </div>
       ) : (
@@ -192,7 +201,7 @@ export function CollectionTab() {
           </span>
       </div>
 
-      <div key={view} className="view-swap">
+      <div key={view} className={swapClass}>
       <Gallery items={items} badge={seg === 'wanted' ? (v) => (v.record.myRating ? MY_RATING_LABEL[v.record.myRating] : null) : undefined} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
       </div>
         </>
