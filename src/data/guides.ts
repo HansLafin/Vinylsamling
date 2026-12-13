@@ -63,6 +63,18 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    title: 'Skaffa en Discogs-nyckel för priser',
+    paragraphs: [
+      'Nyckeln är gratis och behövs för att appen ska kunna hämta priser från Discogs. Den sparas bara i din telefon.',
+      '1. Skapa ett gratis konto på discogs.com i Safari och bekräfta det via mejlet Discogs skickar.',
+      '2. Gå till discogs.com/settings/developers (profilbilden, Settings, Developers).',
+      '3. Tryck Generate new token. Kopiera den långa raden med bokstäver och siffror.',
+      '4. Öppna Min profil i MyVinylWorld och klistra in nyckeln i fältet Discogs-nyckel. Tryck Testa nyckeln.',
+      '5. Öppna en skiva, gå till Värde och tryck Hämta pris från Discogs. Välj utgåvan som stämmer med din skiva.',
+      'Dela inte nyckeln med någon. Vill du stänga av den trycker du Revoke på samma Discogs-sida.',
+    ],
+  },
+  {
     title: 'Prishistorik',
     paragraphs: [
       'Varje gång du ändrar värdet på en skiva sparas en punkt i skivans prishistorik, högst en per dag. Historiken blir längre med tiden.',

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { PREVIEW, useStore } from '@/lib/store';
 import { visibleRecords } from '@/lib/selectors';
 import { backupText, deliverFile, readBackup, toCsv } from '@/lib/backup';
+import { checkToken } from '@/lib/discogs';
 import type { AppData } from '@/lib/types';
 import { Avatar, CloseButton, Confirm, Info } from './ui';
 import { useStack } from './stack';
@@ -24,6 +25,18 @@ export function MyProfile() {
     if (r !== 'cancelled') {
       dispatch({ type: 'updateSettings', patch: { lastBackupAt: new Date().toISOString() } });
       setMsg('Säkerhetskopian är klar. Spara den i Filer eller iCloud Drive.');
+    }
+  };
+
+  const [tokenMsg, setTokenMsg] = useState<string | null>(null);
+  const testToken = async () => {
+    if (!settings.discogsToken) return;
+    setTokenMsg('Kontrollerar …');
+    try {
+      const name = await checkToken((u, i) => fetch(u, i), settings.discogsToken);
+      setTokenMsg(`Nyckeln fungerar. Du är inloggad på Discogs som ${name}.`);
+    } catch (e) {
+      setTokenMsg((e as Error).message || 'Kunde inte nå Discogs just nu.');
     }
   };
 
@@ -138,9 +151,33 @@ export function MyProfile() {
             onChange={(e) => dispatch({ type: 'updateSettings', patch: { discogsToken: e.target.value.trim() || undefined } })}
           />
         </label>
-        <p className="muted small">
-          {settings.discogsToken ? 'Nyckeln är sparad.' : 'Skaffa den på discogs.com → Settings → Developers → Generate new token.'}
-        </p>
+        <p className="muted small">{settings.discogsToken ? 'Nyckeln är sparad i telefonen.' : 'Ingen nyckel ännu. Se stegen nedan.'}</p>
+        {settings.discogsToken && (
+          <button type="button" className="btn btn-dark btn-sm" disabled={tokenMsg === 'Kontrollerar …'} onClick={testToken}>
+            Testa nyckeln
+          </button>
+        )}
+        {tokenMsg && <p className="status-box">{tokenMsg}</p>}
+        <details className="howto" open={!settings.discogsToken}>
+          <summary>Så skaffar du en gratis Discogs-nyckel</summary>
+          <ol>
+            <li>
+              Öppna <a href="https://www.discogs.com/users/create" target="_blank" rel="noreferrer">discogs.com</a> i Safari och skapa ett gratis konto med din e-post och ett lösenord. Har du redan ett konto, logga bara in.
+            </li>
+            <li>Discogs skickar ett mejl. Öppna det och tryck på länken för att bekräfta kontot.</li>
+            <li>
+              Öppna <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noreferrer">Discogs inställningar för utvecklare</a>. Logga in om Discogs ber om det. (Du hittar samma sida via din profilbild, Settings och sedan Developers.)
+            </li>
+            <li>Tryck på knappen <b>Generate new token</b>.</li>
+            <li>En lång rad med bokstäver och siffror visas. Det är din nyckel. Markera hela raden och välj <b>Kopiera</b>.</li>
+            <li>Gå tillbaka till MyVinylWorld, hit till Min profil, håll fingret i fältet Discogs-nyckel ovan och välj <b>Klistra in</b>.</li>
+            <li>Tryck på <b>Testa nyckeln</b>. Står det att den fungerar är du klar.</li>
+            <li>Öppna en skiva, scrolla till Värde och tryck <b>Hämta pris från Discogs</b>. Välj den utgåva som stämmer med din skiva.</li>
+          </ol>
+          <p className="muted small">
+            Nyckeln är gratis och personlig, så dela den inte med någon. Den sparas bara i den här telefonen och följer med i din säkerhetskopia. Vill du stänga av den trycker du <b>Revoke</b> på samma Discogs-sida.
+          </p>
+        </details>
       </section>
 
       <section className="card">

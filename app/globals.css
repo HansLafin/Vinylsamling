@@ -359,3 +359,7 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
 .search-row .btn { flex: none; }
 .search-row input { border-radius: 14px; }
 .version { text-align: center; margin: 8px 0 24px; }
+.howto { margin-top: 10px; background: #0a0c0b; border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+.howto summary { font-weight: 700; cursor: pointer; color: var(--green); }
+.howto ol { margin: 10px 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; }
+.howto a { color: var(--green); }
