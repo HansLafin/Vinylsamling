@@ -53,7 +53,12 @@ export interface RecordItem {
   overrides: Partial<Pick<Release, EditableField>>;
   hiddenFromFriends: boolean;
   createdAt: string;
+  /** Ditt eget betyg på musiken. */
+  myRating?: MyRating | null;
 }
+
+export type MyRating = 'mycket_bra' | 'bra' | 'dalig';
+export const MY_RATING_LABEL: Record<MyRating, string> = { mycket_bra: 'Mycket bra', bra: 'Bra', dalig: 'Dålig' };
 
 export interface Privacy {
   shareOwned: boolean;

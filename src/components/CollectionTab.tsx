@@ -7,6 +7,7 @@ import { activeKeys, applyFilters, countFor, filterLabel, searchList, sortList, 
 import type { Profile, RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
+import { TipsCard } from './Tips';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
 import { exampleStart } from '@/data/testdata';
@@ -91,6 +92,8 @@ export function CollectionTab() {
         ]}
       />
 
+      {seg === 'owned' && data.records.length > 0 && <TipsCard />}
+
       <div className="toolbar">
         <div className="search">
           <input type="search" inputMode="search" placeholder="Sök" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Sök i samlingen" />
@@ -136,11 +139,6 @@ export function CollectionTab() {
           {seg === 'owned' && (
             <button type="button" className="link" onClick={() => setSheet('total')}>
               Totalt värde
-            </button>
-          )}
-          {seg === 'owned' && (
-            <button type="button" className="link" onClick={() => push({ kind: 'stats' })}>
-              Statistik
             </button>
           )}
             <button

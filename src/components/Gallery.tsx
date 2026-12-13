@@ -19,6 +19,7 @@ export function Gallery({ items, onOpen, onPlay, scrollToId, empty }: { items: G
     scrollInView(el, 'center');
   }, [scrollToId]);
 
+
   if (!items.length) return <p className="empty">{empty ?? 'Inga skivor här ännu.'}</p>;
   return (
     <ul className="gallery" ref={ref}>
