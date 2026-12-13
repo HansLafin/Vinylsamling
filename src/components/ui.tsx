@@ -142,7 +142,8 @@ export function Confirm({ text, yes, onYes, onNo }: { text: string; yes: string;
 /** Segmenterat val: valt = grönt med vit text. */
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div className="seg" role="tablist" aria-label={label}>
+    <div className="seg has-ind" role="tablist" aria-label={label}>
+      {options.some((o) => o.value === value) && <span className="seg-ind" aria-hidden style={{ ['--i' as string]: options.findIndex((o) => o.value === value), ['--n' as string]: options.length }} />}
       {options.map((o) => (
         <button key={o.value} type="button" role="tab" aria-selected={value === o.value} className={value === o.value ? 'on' : ''} onClick={() => onChange(o.value)}>
           {o.label}
@@ -179,7 +180,7 @@ export function Fold({ title, info, children, className = '' }: { title: ReactNo
         </button>
         {info}
       </div>
-      {open && children}
+      {open && <div className="fold-body">{children}</div>}
     </section>
   );
 }

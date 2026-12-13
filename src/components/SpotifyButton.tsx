@@ -41,7 +41,7 @@ function go(url: string) {
   else window.location.href = url;
 }
 
-export function SpotifyButton({ artist, title, className, children, busyLabel = '…' }: { artist: string; title: string; className: string; children: ReactNode; busyLabel?: ReactNode }) {
+export function SpotifyButton({ artist, title, className, children, busyLabel = null }: { artist: string; title: string; className: string; children: ReactNode; busyLabel?: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [resolved, setResolved] = useState<string | null>(null);
   const known = knownSpotify(artist, title);
@@ -72,7 +72,14 @@ export function SpotifyButton({ artist, title, className, children, busyLabel = 
         go(url);
       }}
     >
-      {busy ? busyLabel : children}
+      {busy ? (
+        <>
+          <span className="spin-disc" aria-hidden />
+          {busyLabel}
+        </>
+      ) : (
+        children
+      )}
     </a>
   );
 }
