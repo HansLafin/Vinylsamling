@@ -76,6 +76,8 @@ export function ValueCard({ view }: { view: RecordView }) {
 
   const v = view.valuation;
   const q = encodeURIComponent(`${rel.artist} ${rel.title}`);
+  // Med katalognummer hittar Discogs och eBay exakt rätt utgåva.
+  const qx = encodeURIComponent([rel.artist, rel.title, rel.catalogNo].filter(Boolean).join(' '));
 
   return (
     <section className="card">
@@ -222,12 +224,18 @@ export function ValueCard({ view }: { view: RecordView }) {
       )}
       {busy && <p className="status-box">{busy}</p>}
       {err && <p className="status-box">{err}</p>}
+      <h3 className="small-head">
+        Jämför priser själv <Info text="Discogs har störst utbud av vinyl i världen och visar priser för exakt utgåva. Tradera och Blocket visar vad som säljs i Sverige just nu. eBay visar vad skivan faktiskt sålts för. Länkarna öppnar sökningar, appen läser inte av sidorna." />
+      </h3>
       <div className="chips">
+        <a className="chip" href={rel.discogsReleaseId ? `https://www.discogs.com/sell/release/${rel.discogsReleaseId}?currency=SEK` : `https://www.discogs.com/search/?q=${qx}&type=release&format_exact=Vinyl`} target="_blank" rel="noreferrer">
+          Discogs ↗
+        </a>
         <a className="chip" href={`https://www.tradera.com/search?q=${q}%20vinyl`} target="_blank" rel="noreferrer">
           Tradera ↗
         </a>
-        <a className="chip" href={`https://www.discogs.com/search/?q=${q}&type=all&format_exact=Vinyl`} target="_blank" rel="noreferrer">
-          Discogs ↗
+        <a className="chip" href={`https://www.ebay.com/sch/i.html?_nkw=${qx}%20vinyl&LH_Sold=1&LH_Complete=1`} target="_blank" rel="noreferrer">
+          eBay sålda ↗
         </a>
         <a className="chip" href={`https://www.blocket.se/recommerce/forsale/search?q=${q}%20vinyl`} target="_blank" rel="noreferrer">
           Blocket ↗

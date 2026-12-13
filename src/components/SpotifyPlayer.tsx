@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Release } from '@/lib/types';
 import { useAlbumInfo } from '@/lib/albumInfo';
 import { PREVIEW } from '@/lib/store';
-import { CloseButton, Cover, Info } from './ui';
+import { Info } from './ui';
 
 // Spotifys officiella iFrame Embed API. Spelaren förladdas när skivan öppnas och
 // play anropas i samma tryck, så att första låten startar direkt (spec avsnitt 8).
@@ -128,27 +128,30 @@ export function SpotifyPlayer({ release }: { release: Release }) {
       </h2>
       {open && (
         <div className={'player' + (playing ? ' playing' : '')}>
-          <div className="player-top">
-            <CloseButton onClick={close} />
-          </div>
           <div className="deck" aria-hidden>
             <div className="deck-record">
-              <div className="deck-label">
-                <Cover release={release} />
-              </div>
+              <div className="deck-label" />
             </div>
             <div className="deck-arm" style={{ ['--p' as string]: progress }}>
               <span className="arm-head" />
             </div>
           </div>
-          <p className="needle">{playing ? 'Nålen är på' : status ?? 'Laddar …'}</p>
+          <div className="player-row">
+            <p className="needle">{playing ? 'Nålen är på – spelar från Spotify' : status ?? 'Laddar …'}</p>
+            <button type="button" className="btn btn-green btn-sm" onClick={close}>
+              × Stäng
+            </button>
+          </div>
         </div>
       )}
       <div className={'embed-host' + (open ? ' show' : '')} ref={host} />
       {open && (
-        <p className="muted small">
-          På iPhone spelar Spotify oftast bara 30 sekunder per låt här. <a href={appUrl}>Hela albumet i Spotify</a>
-        </p>
+        <>
+          <a className="btn btn-green open-album" href={appUrl}>
+            Öppna albumet i Spotify
+          </a>
+          <p className="muted small">Står det Preview spelar Spotify 30 sekunder per låt här. Hela låtar får du i Spotify-appen.</p>
+        </>
       )}
       {!open && (
         <div className="row-btns">
