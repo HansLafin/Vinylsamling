@@ -46,7 +46,7 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .tt-glow { position: absolute; left: 35%; top: 5%; width: 60%; height: 90%; border-radius: 50%; background: radial-gradient(closest-side, #1db95455, #1db95400); filter: blur(20px); animation: glow 6s ease-in-out infinite; }
 @keyframes glow { 50% { opacity: .55; transform: scale(1.08); } }
 /* Svart bakgrund med ett grönt sken nere till vänster och ett svagare uppe till höger, samma i alla vyer */
-:root { --glow: radial-gradient(120% 85% at 0% 100%, #1db95466, #1db9542e 38%, #1db95412 65%, transparent 92%), radial-gradient(80% 45% at 100% 0%, #1db95426, transparent 75%); }
+:root { --glow: radial-gradient(120% 85% at 0% 100%, #1db95440, #1db9541e 38%, #1db9540b 65%, transparent 92%), radial-gradient(80% 45% at 100% 0%, #1db95418, transparent 75%); }
 .app::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: var(--glow); }
 
 .app-head {
