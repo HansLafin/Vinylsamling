@@ -4,7 +4,7 @@ import type { AppData, Condition, EditableField, MyRating, Profile, Release, Set
 import { createTestData } from '@/data/testdata';
 import { normalize } from './match';
 
-// Allt sparas i telefonen (localStorage). Ingen inloggning, inget konto, ingen databas.
+// Allt sparas i telefonen (localStorage). Frivillig automatisk säkerhetskopia finns i cloud.ts.
 // Varje telefon har sin egen samling. Säkerhetskopia görs med en fil (se backup.ts).
 export const DATA_KEY = 'myvinylworld.data.v1';
 export const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === '1';

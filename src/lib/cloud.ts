@@ -1,0 +1,207 @@
+'use client';
+import type { AppData } from './types';
+import { parseData } from './store';
+
+// Automatisk säkerhetskopia i en egen databas. Varje konto har en enda rad som skrivs
+// över varje gång, så kopian växer inte. Bara den publika nyckeln finns i appen; vad
+// var och en får läsa och skriva styrs i databasen (bara sin egen rad).
+
+export const CLOUD_URL = 'https://hcknbiqjnguffnfmsbcn.supabase.co';
+const PUBLIC_KEY = 'sb_publishable_b_Ffq-UOjYp1DQe5iNRC-A__JP1iVV1';
+const SESSION_KEY = 'myvinylworld.cloud.v1';
+/** Hur ofta den automatiska kopian görs. */
+export const AUTO_EVERY_MS = 24 * 60 * 60 * 1000;
+/** Har molnkopian så här många fler skivor än telefonen skrivs den inte över automatiskt. */
+export const SHRINK_LIMIT = 5;
+
+export interface CloudSession {
+  email: string;
+  userId: string;
+  accessToken: string;
+  refreshToken: string;
+  /** Millisekunder, när accessToken slutar gälla. */
+  expiresAt: number;
+  /** Senaste lyckade säkerhetskopia (ISO). */
+  lastAt?: string;
+  /** Antal skivor i senaste kopian. */
+  lastRecords?: number;
+  /** Senaste automatiska försök (ISO), så att ett fel inte provas om och om igen. */
+  lastTryAt?: string;
+  /** Satt när automatisk kopia hoppats över för att molnet har fler skivor. */
+  held?: { cloud: number; local: number };
+}
+
+export interface CloudBackup {
+  data: AppData;
+  records: number;
+  updatedAt: string;
+}
+
+export class CloudError extends Error {
+  constructor(message: string, readonly signedOut = false) {
+    super(message);
+  }
+}
+
+type Fetch = typeof fetch;
+
+export function loadSession(): CloudSession | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    return s && s.userId && s.refreshToken ? (s as CloudSession) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(s: CloudSession | null) {
+  if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+  else localStorage.removeItem(SESSION_KEY);
+  window.dispatchEvent(new Event('mvw-cloud'));
+}
+
+function patchSession(p: Partial<CloudSession>) {
+  const s = loadSession();
+  if (s) saveSession({ ...s, ...p });
+}
+
+const NET = 'Kunde inte nå säkerhetskopian just nu. Kontrollera att du har internet och försök igen.';
+
+async function authCall(f: Fetch, grant: 'password' | 'refresh_token', body: object) {
+  let r: Response;
+  try {
+    r = await f(`${CLOUD_URL}/auth/v1/token?grant_type=${grant}`, {
+      method: 'POST',
+      headers: { apikey: PUBLIC_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new CloudError(NET);
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (grant === 'password' && (r.status === 400 || r.status === 401)) {
+      const code = String(j.error_code || j.code || '');
+      if (code === 'email_not_confirmed') throw new CloudError('E-posten är inte bekräftad. Öppna mejlet du fick och tryck på länken först.');
+      throw new CloudError('Fel e-post eller lösenord. Försök igen.');
+    }
+    if (r.status === 429) throw new CloudError('För många försök. Vänta en stund och försök igen.');
+    if (grant === 'refresh_token' && (r.status === 400 || r.status === 401)) {
+      throw new CloudError('Du är utloggad från säkerhetskopian. Logga in igen.', true);
+    }
+    throw new CloudError(NET);
+  }
+  if (!j.access_token || !j.refresh_token || !j.user?.id) throw new CloudError(NET);
+  return j as { access_token: string; refresh_token: string; expires_in: number; user: { id: string; email: string } };
+}
+
+export async function signIn(email: string, password: string, f: Fetch = fetch): Promise<CloudSession> {
+  const j = await authCall(f, 'password', { email: email.trim(), password });
+  const s: CloudSession = {
+    email: j.user.email || email.trim(),
+    userId: j.user.id,
+    accessToken: j.access_token,
+    refreshToken: j.refresh_token,
+    expiresAt: Date.now() + (j.expires_in || 3600) * 1000,
+  };
+  saveSession(s);
+  return s;
+}
+
+export function signOut() {
+  saveSession(null);
+}
+
+/** Giltig nyckel för anropet, förnyas automatiskt. */
+async function token(f: Fetch): Promise<CloudSession> {
+  const s = loadSession();
+  if (!s) throw new CloudError('Du är inte inloggad.', true);
+  if (s.expiresAt - Date.now() > 60_000) return s;
+  try {
+    const j = await authCall(f, 'refresh_token', { refresh_token: s.refreshToken });
+    const n: CloudSession = { ...s, accessToken: j.access_token, refreshToken: j.refresh_token, expiresAt: Date.now() + (j.expires_in || 3600) * 1000 };
+    saveSession(n);
+    return n;
+  } catch (e) {
+    if (e instanceof CloudError && e.signedOut) saveSession(null);
+    throw e;
+  }
+}
+
+async function rest(f: Fetch, path: string, init: RequestInit = {}): Promise<Response> {
+  const s = await token(f);
+  let r: Response;
+  try {
+    r = await f(`${CLOUD_URL}/rest/v1/${path}`, {
+      ...init,
+      headers: { apikey: PUBLIC_KEY, Authorization: `Bearer ${s.accessToken}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    });
+  } catch {
+    throw new CloudError(NET);
+  }
+  if (r.status === 401) {
+    saveSession(null);
+    throw new CloudError('Du är utloggad från säkerhetskopian. Logga in igen.', true);
+  }
+  if (!r.ok) throw new CloudError(NET);
+  return r;
+}
+
+/** Det som sparas: allt utom Discogs-nyckeln, som bara finns i telefonen. */
+export function cloudPayload(data: AppData): AppData {
+  const settings = { ...(data.settings ?? {}) };
+  delete settings.discogsToken;
+  return { ...data, settings };
+}
+
+/** Vid återställning behålls telefonens egen Discogs-nyckel. */
+export function mergeRestored(cloud: AppData, local: AppData): AppData {
+  const token = local.settings?.discogsToken;
+  const settings = { ...(cloud.settings ?? {}) };
+  if (token) settings.discogsToken = token;
+  else delete settings.discogsToken;
+  return { ...cloud, settings };
+}
+
+export async function fetchBackup(f: Fetch = fetch): Promise<CloudBackup | null> {
+  const s = await token(f);
+  const r = await rest(f, `backups?select=data,records,updated_at&user_id=eq.${encodeURIComponent(s.userId)}`);
+  const rows = (await r.json().catch(() => null)) as { data: unknown; records: number; updated_at: string }[] | null;
+  if (!Array.isArray(rows)) throw new CloudError(NET);
+  if (!rows.length) return null;
+  const data = parseData(rows[0].data);
+  if (!data) throw new CloudError('Säkerhetskopian gick inte att läsa.');
+  return { data, records: rows[0].records, updatedAt: rows[0].updated_at };
+}
+
+export async function uploadBackup(data: AppData, f: Fetch = fetch): Promise<string> {
+  const s = await token(f);
+  const at = new Date().toISOString();
+  await rest(f, 'backups?on_conflict=user_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: s.userId, data: cloudPayload(data), records: data.records.length, updated_at: at }),
+  });
+  patchSession({ lastAt: at, lastRecords: data.records.length, held: undefined, lastTryAt: undefined });
+  return at;
+}
+
+/**
+ * Automatisk kopia: högst en gång per dygn. Skriver aldrig över en molnkopia som har
+ * klart fler skivor än telefonen (till exempel en ny, tom telefon).
+ */
+export async function autoBackup(data: AppData, f: Fetch = fetch, now = Date.now()): Promise<'done' | 'skipped' | 'held'> {
+  const s = loadSession();
+  if (!s) return 'skipped';
+  const last = Math.max(s.lastAt ? Date.parse(s.lastAt) : 0, s.lastTryAt ? Date.parse(s.lastTryAt) - AUTO_EVERY_MS + 60 * 60 * 1000 : 0);
+  if (now - last < AUTO_EVERY_MS) return 'skipped';
+  if (!data.records.length) return 'skipped';
+  patchSession({ lastTryAt: new Date(now).toISOString() });
+  const cloud = await fetchBackup(f);
+  if (cloud && cloud.records > data.records.length + SHRINK_LIMIT) {
+    patchSession({ held: { cloud: cloud.records, local: data.records.length } });
+    return 'held';
+  }
+  await uploadBackup(data, f);
+  return 'done';
+}
