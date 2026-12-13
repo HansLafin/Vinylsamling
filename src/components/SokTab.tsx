@@ -1,4 +1,5 @@
 'use client';
+import { criticsBest, type CriticAlbum } from '@/lib/critics';
 import { mbFetch } from '@/lib/mbFetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
@@ -244,7 +245,32 @@ export function SokTab() {
     setVinyl(null);
     setSuggest(null);
     setPlaying(null);
-    // Med Discogs-nyckel: betyg från Discogs-användare (flest röster). Annars, eller om det inte går: MusicBrainz.
+    // Först kritikernas bild (Wikidata). Vet den inte nog: Discogs-betyg med nyckel, annars MusicBrainz.
+    const n0 = ++seq.current;
+    setLoading(true);
+    setError(null);
+    // Hittas inte artisten på det man skrev ("Springsteen"), prova hela namnet från Deezer ("Bruce Springsteen").
+    const fullName = async () => {
+      const words = normalize(t).split(' ').filter(Boolean);
+      const n = (await deezerArtists(t).catch(() => [] as string[])).find((x) => words.every((w) => normalize(x).includes(w)));
+      return n && normalize(n) !== normalize(t) ? criticsBest(n) : null;
+    };
+    criticsBest(t)
+      .catch(() => null)
+      .then((c) => c ?? fullName().catch(() => null))
+      .then((c) => {
+        if (n0 !== seq.current) return;
+        if (c && c.albums.length >= 3) {
+          setLoading(false);
+          setBest({ artist: c.artist, albums: c.albums, note: 'Bäst först: de mest hyllade och omskrivna albumen, med kritikernas betyg när de finns.' });
+          return;
+        }
+        setLoading(false);
+        otherBest(t);
+      });
+  };
+
+  const otherBest = (t: string) => {
     if (token) {
       const n = ++seq.current;
       setLoading(true);
@@ -352,7 +378,13 @@ export function SokTab() {
               {al.artist}
               {al.year ? ` · ${al.year}` : ''}
               {al.type !== 'Album' ? ` · ${al.type}` : ''}
-              {rating !== null && 'votes' in al ? ` · ★ ${rating.toFixed(1).replace('.', ',')} (${al.votes} röster)` : ''}
+              {'critics' in al
+                ? (al as CriticAlbum).critic !== null
+                  ? ` · ★ ${(al as CriticAlbum).critic!.toFixed(1).replace('.', ',')} hos kritiker`
+                  : ''
+                : rating !== null && 'votes' in al
+                  ? ` · ★ ${rating.toFixed(1).replace('.', ',')} (${al.votes} röster)`
+                  : ''}
             </span>
             {have && <span className="sbadge">{have === 'owned' ? 'Du äger den' : 'På din önskelista'}</span>}
           </span>
@@ -473,12 +505,25 @@ export function SokTab() {
           <div className="sheet-head">
             <h2>
               {best.artist ? `${genitive(best.artist)} bästa album` : 'Bästa album'}{' '}
-              <Info text="Studioalbum, bäst först, efter vad andra skivsamlare tycker. Album med få röster räknas försiktigt. Tryck på ett album för att lyssna eller lägga till det." />
+              <Info text="Studioalbum, bäst först. I första hand efter hur hyllade och omskrivna albumen är och vad kritikerna gett för betyg. Saknas det används betyg från andra skivsamlare. Knapparna öppnar sajter med fler betyg. Tryck på ett album för att lyssna eller lägga till det." />
             </h2>
             <CloseButton onClick={() => setBest(null)} />
           </div>
           {suggest && suggest.length === 0 && <p className="muted small">Visar träffar med liknande stavning.</p>}
           {best.note && <p className="muted small">{best.note}</p>}
+          {best.artist && (
+            <div className="shop-btns">
+              <a className="btn btn-dark btn-sm" href={`https://rateyourmusic.com/search?searchtype=a&searchterm=${encodeURIComponent(best.artist)}`} target="_blank" rel="noopener">
+                Rate Your Music ↗
+              </a>
+              <a className="btn btn-dark btn-sm" href={`https://www.albumoftheyear.org/search/?q=${encodeURIComponent(best.artist)}`} target="_blank" rel="noopener">
+                Album of the Year ↗
+              </a>
+              <a className="btn btn-dark btn-sm" href={`https://www.metacritic.com/search/${encodeURIComponent(best.artist)}/?category=13`} target="_blank" rel="noopener">
+                Metacritic ↗
+              </a>
+            </div>
+          )}
           {!loading && best.albums.length === 0 && !error && <p className="muted">Inga album hittades.</p>}
           <ul className="slist">{best.albums.map((al, i) => row(al, i + 1))}</ul>
         </section>
