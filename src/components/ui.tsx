@@ -87,7 +87,7 @@ function GeneratedCover({ release, size }: { release: Pick<Release, 'artist' | '
 export function Avatar({ profile, size = 44, ring = false, dot = false }: { profile: Profile; size?: number; ring?: boolean; dot?: boolean }) {
   return (
     <span className={'avatar' + (ring ? ' ring' : '')} style={{ width: size, height: size, background: profile.color, fontSize: size * 0.42 }}>
-      {profile.name.slice(0, 1).toUpperCase()}
+      {profile.photo ? <img className="avatar-img" src={profile.photo} alt="" /> : profile.name.slice(0, 1).toUpperCase()}
       {dot && <span className="dot" aria-label="Nya skivor" />}
     </span>
   );
@@ -147,4 +147,17 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
       ))}
     </div>
   );
+}
+
+/** Scrolla bara inom vyn (.layer). scrollIntoView skulle också flytta appens yttre ramar,
+ *  så att menyn högst upp försvann ur bild på iPhone. */
+export function scrollInView(el: Element | null | undefined, block: 'start' | 'center' = 'start') {
+  if (!el) return;
+  const layer = el.closest('.layer') as HTMLElement | null;
+  if (!layer) return;
+  const r = el.getBoundingClientRect();
+  const lr = layer.getBoundingClientRect();
+  const off = r.top - lr.top + layer.scrollTop - (block === 'center' ? (lr.height - r.height) / 2 : 8);
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  layer.scrollTo({ top: Math.max(0, off), behavior: smooth ? 'smooth' : 'auto' });
 }

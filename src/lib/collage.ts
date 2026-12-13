@@ -111,7 +111,7 @@ export async function makeCollage(list: SharedList): Promise<Blob | null> {
   if (extra > 0) {
     ctx.fillStyle = '#1db954';
     ctx.font = '700 40px -apple-system, "Helvetica Neue", Arial, sans-serif';
-    ctx.fillText(`+ ${extra} till – tryck på länken`, 60, H - 60);
+    ctx.fillText(`+ ${extra} till i filen`, 60, H - 60);
   }
   try {
     return await new Promise<Blob | null>((r) => c.toBlob((b) => r(b), 'image/jpeg', 0.88));

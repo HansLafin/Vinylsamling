@@ -74,6 +74,29 @@ export function MyProfile() {
     });
   };
 
+  // Profilbild: välj eller ta en bild, beskärs till en kvadrat och sparas liten i telefonen.
+  const photoRef = useRef<HTMLInputElement>(null);
+  const onAvatar = async (f: File | undefined) => {
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    try {
+      const img = await new Promise<HTMLImageElement>((ok, bad) => {
+        const i = new Image();
+        i.onload = () => ok(i);
+        i.onerror = bad;
+        i.src = url;
+      });
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas');
+      c.width = c.height = 240;
+      c.getContext('2d')!.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 240, 240);
+      dispatch({ type: 'updateProfile', patch: { photo: c.toDataURL('image/jpeg', 0.8) } });
+    } catch {
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+
   return (
     <div className="page">
       <div className="detail-top">
@@ -82,7 +105,20 @@ export function MyProfile() {
       </div>
       <section className="card">
         <div className="prof-head">
-          <Avatar profile={me} size={64} ring />
+          <div className="avatar-edit">
+            <button type="button" className="avatar-btn" onClick={() => photoRef.current?.click()} aria-label="Byt profilbild">
+              <Avatar profile={me} size={72} ring />
+              <span className="avatar-cam" aria-hidden>
+                📷
+              </span>
+            </button>
+            <input ref={photoRef} type="file" accept="image/*" hidden onChange={(e) => { onAvatar(e.target.files?.[0]); e.target.value = ''; }} />
+            {me.photo && (
+              <button type="button" className="textlink" onClick={() => dispatch({ type: 'updateProfile', patch: { photo: null } })}>
+                Ta bort bild
+              </button>
+            )}
+          </div>
           <div className="grow">
             <label className="erow">
               <span className="flabel">Namn</span>

@@ -23,7 +23,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
 
 function renderView(v: View) {
   switch (v.kind) {
-    case 'record': return <RecordDetail recordId={v.recordId} />;
+    case 'record': return <RecordDetail recordId={v.recordId} play={v.play} />;
     case 'edit': return <EditRecord recordId={v.recordId} />;
     case 'profile': return <MyProfile />;
     case 'import': return <ImportPanel />;
@@ -53,6 +53,27 @@ function Shell() {
   const rootRef = useRef<HTMLDivElement>(null);
   const announceAdded = useCallback((id: string, status: 'owned' | 'wanted') => setJustAdded({ id, status, at: Date.now() }), []);
   const ui = useMemo(() => ({ tab, setTab, justAdded, announceAdded }), [tab, justAdded, announceAdded]);
+
+  // iPhone kan skjuta upp hela sidan (t.ex. efter tangentbord eller zoom på kartan) så att
+  // menyn hamnar utanför skärmen. Sidan ska aldrig scrolla, bara vyerna inuti, så vi lägger tillbaka den.
+  useEffect(() => {
+    const back = () => {
+      if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+      // De yttre ramarna (.app och .panes) ska aldrig vara scrollade, bara vyerna inuti.
+      for (const el of document.querySelectorAll<HTMLElement>('.app, .panes, .pane')) if (el.scrollTop || el.scrollLeft) el.scrollTo(0, 0);
+    };
+    document.addEventListener('scroll', back, true);
+    const vv = window.visualViewport;
+    window.addEventListener('scroll', back);
+    window.addEventListener('focusout', back);
+    vv?.addEventListener('resize', back);
+    return () => {
+      window.removeEventListener('scroll', back);
+      document.removeEventListener('scroll', back, true);
+      window.removeEventListener('focusout', back);
+      vv?.removeEventListener('resize', back);
+    };
+  }, []);
 
   // Animation 6: bakgrunden följer scrollen i den synliga vyn (upp till 280 px).
   useEffect(() => {

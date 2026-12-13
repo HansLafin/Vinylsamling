@@ -70,6 +70,7 @@ export interface Profile {
   favoriteRecordId: string | null;
   role: 'admin' | 'member';
   color: string; // för profilbild i förhandsvisningen
+  photo?: string | null; // egen profilbild, liten JPEG sparad i telefonen
   privacy: Privacy;
   lastSeenByMe?: string | null; // när jag senast tittade på vännens sida
 }

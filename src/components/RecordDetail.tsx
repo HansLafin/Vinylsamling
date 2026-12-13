@@ -121,7 +121,7 @@ function ConditionRows({ view, editable }: { view: RecordView; editable: boolean
   );
 }
 
-export function RecordDetail({ recordId }: { recordId: string }) {
+export function RecordDetail({ recordId, play = false }: { recordId: string; play?: boolean }) {
   const { data, me, dispatch } = useStore();
   const { push, pop, popWhile } = useStack();
   const [confirmDel, setConfirmDel] = useState(false);
@@ -181,7 +181,7 @@ export function RecordDetail({ recordId }: { recordId: string }) {
         {<ConditionRows key={rec.condition + rec.conditionNote} view={view} editable={isMine} />}
       </section>
 
-      <SpotifyPlayer release={r} />
+      <SpotifyPlayer release={r} autoOpen={play} />
 
       <ValueCard view={view} />
 

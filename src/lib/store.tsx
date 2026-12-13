@@ -17,7 +17,7 @@ export type Action =
   | { type: 'moveRecord'; id: string; status: 'owned' | 'wanted' }
   | { type: 'addRecord'; id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition }
   | { type: 'importMany'; rows: { id: string; release: Omit<Release, 'id'>; status: 'owned' | 'wanted'; condition: Condition; conditionNote: string }[] }
-  | { type: 'updateProfile'; patch: Partial<Pick<Profile, 'name' | 'bio' | 'hometown' | 'favoriteRecordId'>> }
+  | { type: 'updateProfile'; patch: Partial<Pick<Profile, 'name' | 'bio' | 'hometown' | 'favoriteRecordId' | 'photo'>> }
   | { type: 'updateSettings'; patch: Partial<Settings> }
   | { type: 'setValue'; releaseId: string; valueSek: number; basis: string; source: string }
   | { type: 'clearValue'; releaseId: string }
@@ -175,6 +175,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const me = data.profiles.find((p) => p.id === data.meId)!;
   const value = useMemo<Ctx>(() => ({ data, me, dispatch, error, clearError: () => setError(null) }), [data, me, error]);
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
+}
+
+/** Som useStore, men utan krav på att samlingen finns (t.ex. på en delad sida). */
+export function useOptionalStore(): Ctx | null {
+  return useContext(StoreCtx);
 }
 
 export function useStore(): Ctx {
