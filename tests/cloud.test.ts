@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+const store = new Map<string, string>();
+(globalThis as any).localStorage = {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => store.set(k, v),
+  removeItem: (k: string) => store.delete(k),
+};
+(globalThis as any).window = { dispatchEvent: () => true };
+(globalThis as any).Event = class { constructor(public type: string) {} };
+
+import { autoBackup, cloudPayload, loadSession, mergeRestored, signIn, AUTO_EVERY_MS } from '../src/lib/cloud';
+import { emptyData } from '../src/lib/store';
+
+function data(n: number, token?: string) {
+  const d = emptyData();
+  d.records = Array.from({ length: n }, (_, i) => ({ id: 'r' + i }) as any);
+  d.settings = { discogsToken: token };
+  return d;
+}
+
+function server(cloudRecords: number | null) {
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const f = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    if (url.includes('/auth/v1/token?grant_type=password')) {
+      const b = JSON.parse(String(init!.body));
+      if (b.password !== 'rätt') return new Response(JSON.stringify({ error_code: 'invalid_credentials' }), { status: 400 });
+      return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_in: 3600, user: { id: 'u1', email: b.email } }));
+    }
+    if (url.includes('/rest/v1/backups?select')) {
+      return new Response(JSON.stringify(cloudRecords === null ? [] : [{ data: data(cloudRecords), records: cloudRecords, updated_at: '2026-12-01T10:00:00Z' }]));
+    }
+    if (url.includes('/rest/v1/backups?on_conflict')) return new Response(null, { status: 201 });
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+  return { f, calls };
+}
+
+describe('automatisk säkerhetskopia', () => {
+  beforeEach(() => store.clear());
+
+  it('fel lösenord ger ett tydligt svenskt fel och ingen inloggning', async () => {
+    const { f } = server(null);
+    await expect(signIn('a@b.se', 'fel', f)).rejects.toThrow('Fel e-post eller lösenord');
+    expect(loadSession()).toBeNull();
+  });
+
+  it('gör kopia första gången och sedan högst en gång per dygn', async () => {
+    const { f, calls } = server(null);
+    await signIn('a@b.se', 'rätt', f);
+    const now = Date.now();
+    expect(await autoBackup(data(10), f, now)).toBe('done');
+    const up = calls.find((c) => c.url.includes('on_conflict'))!;
+    expect((up.init!.headers as any).Prefer).toContain('merge-duplicates');
+    expect(await autoBackup(data(10), f, now + 60_000)).toBe('skipped');
+    expect(loadSession()!.lastRecords).toBe(10);
+  });
+
+  it('skriver inte över en kopia med klart fler skivor', async () => {
+    const { f, calls } = server(200);
+    await signIn('a@b.se', 'rätt', f);
+    expect(await autoBackup(data(3), f)).toBe('held');
+    expect(calls.some((c) => c.url.includes('on_conflict'))).toBe(false);
+    expect(loadSession()!.held).toEqual({ cloud: 200, local: 3 });
+  });
+
+  it('gör ingen kopia av en tom samling', async () => {
+    const { f } = server(null);
+    await signIn('a@b.se', 'rätt', f);
+    expect(await autoBackup(data(0), f)).toBe('skipped');
+  });
+
+  it('försöker igen en timme efter ett fel', async () => {
+    const { f } = server(null);
+    await signIn('a@b.se', 'rätt', f);
+    const now = Date.now();
+    const bad = (async () => { throw new Error('nät'); }) as unknown as typeof fetch;
+    await expect(autoBackup(data(5), bad, now)).rejects.toThrow();
+    expect(await autoBackup(data(5), f, now + 10 * 60_000)).toBe('skipped');
+    expect(await autoBackup(data(5), f, now + 61 * 60_000)).toBe('done');
+    expect(AUTO_EVERY_MS).toBe(86_400_000);
+  });
+
+  it('Discogs-nyckeln skickas aldrig och behålls vid återställning', () => {
+    expect(cloudPayload(data(1, 'hemlig')).settings?.discogsToken).toBeUndefined();
+    const restored = mergeRestored(data(4), data(1, 'min'));
+    expect(restored.records.length).toBe(4);
+    expect(restored.settings?.discogsToken).toBe('min');
+  });
+});

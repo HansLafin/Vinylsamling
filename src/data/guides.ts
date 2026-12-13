@@ -13,7 +13,7 @@ export const GUIDES: Guide[] = [
       'Sök: leta upp en artist eller ett album, se artistens bästa album, priser och var du kan köpa skivan.',
       'Butiker: skivbutiker nära dig på en karta, med öppettider.',
       'Guider: den här sidan.',
-      'Min profil: tryck på din bild uppe till vänster. Där finns ditt namn, din bild, säkerhetskopia och Discogs-nyckeln för priser.',
+      'Min profil: tryck på din bild uppe till vänster. Där finns ditt namn, din bild, den automatiska säkerhetskopian och Discogs-nyckeln för priser.',
     ],
   },
   {
@@ -193,9 +193,18 @@ export const GUIDES: Guide[] = [
   {
     title: 'Säkerhetskopia',
     paragraphs: [
-      'Samlingen sparas bara i den här telefonen. Det finns inget konto och ingen inloggning.',
-      'Gör en säkerhetskopia ibland under Min profil, och spara filen i iCloud Drive eller Filer. Byter du telefon öppnar du appen där och väljer Återställ från fil.',
-      'Tar du bort appen eller rensar Safaris webbplatsdata försvinner samlingen, om du inte har en säkerhetskopia.',
+      'Samlingen sparas i telefonen. Med den automatiska säkerhetskopian finns den också sparad på ett säkert ställe på nätet, så att du inte förlorar den om telefonen går sönder eller byts.',
+      '## Kom igång, en gång',
+      'Tryck på din bild uppe till vänster för att öppna Min profil. Under Automatisk säkerhetskopia skriver du din e-post och ditt lösenord och trycker Logga in. Den första kopian görs direkt.',
+      '## Så fungerar den',
+      'När du öppnar appen och det har gått ett dygn sedan förra kopian, görs en ny kopia av sig själv. Den nya kopian ersätter den förra, så det finns alltid bara en, den senaste.',
+      'Under Min profil står när den senaste kopian gjordes och hur många skivor den har. Vill du göra en kopia direkt, till exempel efter att du lagt in många skivor, tryck Säkerhetskopiera nu.',
+      'Har kopian klart fler skivor än telefonen, till exempel på en ny tom telefon, skrivs den inte över av sig själv. Då står det i Min profil och du väljer själv.',
+      'Din Discogs-nyckel sparas aldrig i kopian. Bara du kan läsa din kopia.',
+      '## Återställ',
+      'På en ny telefon: öppna appen, gå till Min profil och logga in. Tryck Återställ från säkerhetskopian och sedan Ersätt. Samlingen i telefonen byts då mot kopian.',
+      '## Säkerhetskopia som fil',
+      'Vill du ha en extra kopia kan du också trycka Spara som fil och spara filen i Filer eller iCloud Drive. Den läser du in med Återställ från fil.',
     ],
   },
   {
@@ -209,7 +218,7 @@ export const GUIDES: Guide[] = [
   {
     title: 'Vad appen sparar',
     paragraphs: [
-      'Allt du skriver in sparas bara i telefonen: ditt namn, din bild, dina skivor, skick, anteckningar, ditt betyg, värden och prishistorik, tips du tagit bort, och din Discogs-nyckel om du lagt in en.',
+      'Allt du skriver in sparas i telefonen: ditt namn, din bild, dina skivor, skick, anteckningar, ditt betyg, värden och prishistorik, tips du tagit bort, och din Discogs-nyckel om du lagt in en. Är du inloggad på den automatiska säkerhetskopian sparas en kopia av samlingen, utan Discogs-nyckeln, på ett säkert ställe på nätet som bara du kommer åt.',
       'Appen hämtar uppgifter från MusicBrainz (sökning och streckkoder), Wikidata (kritikernas betyg och Spotify-album), Apple och Deezer (omslag och album), Spotify (spelaren), OpenStreetMap (butiker och karta), Discogs (priser, med din nyckel) och ECB (växelkurser). Inget säljs vidare och appen har ingen reklam.',
     ],
   },

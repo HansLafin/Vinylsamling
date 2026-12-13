@@ -9,6 +9,7 @@ import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
 import { TipsCard } from './Tips';
 import { useGenreFill } from './GenreFill';
+import { useCloudAuto } from './CloudBackup';
 import { useStack } from './stack';
 import { useAppUi } from './appui';
 import { exampleStart } from '@/data/testdata';
@@ -31,6 +32,7 @@ const SORT_KEY = 'myvinylworld.sort.v1';
 export function CollectionTab() {
   const { data, me } = useStore();
   useGenreFill();
+  useCloudAuto();
   const { push } = useStack();
   const { justAdded } = useAppUi();
   const [view, setView] = useState<'owned' | 'wanted' | 'tips'>('owned');

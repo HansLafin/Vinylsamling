@@ -7,6 +7,7 @@ import { checkToken } from '@/lib/discogs';
 import type { AppData } from '@/lib/types';
 import { Avatar, CloseButton, Confirm, Info } from './ui';
 import { useStack } from './stack';
+import { CloudCard } from './CloudBackup';
 
 export function MyProfile() {
   const { data, me, dispatch } = useStore();
@@ -149,15 +150,17 @@ export function MyProfile() {
         Importera skivor
       </button>
 
+      <CloudCard />
+
       <section className="card">
         <h2>
-          Säkerhetskopia <Info text="Samlingen finns bara i den här telefonen. Spara en säkerhetskopia ibland, till exempel i iCloud Drive, så kan du läsa in den på en ny telefon." />
+          Säkerhetskopia som fil <Info text="Ett extra sätt att spara samlingen: en fil som du sparar i Filer eller iCloud Drive och kan läsa in på en ny telefon." />
         </h2>
-        <p className={last ? 'muted small' : 'status-box'}>
-          {last ? `Senaste säkerhetskopia: ${last.toLocaleDateString('sv-SE')}` : 'Du har inte gjort någon säkerhetskopia än.'}
+        <p className="muted small">
+          {last ? `Senaste fil: ${last.toLocaleDateString('sv-SE')}` : 'Du har inte sparat någon fil än.'}
         </p>
         <button type="button" className="btn btn-green wide" onClick={saveBackup}>
-          Spara säkerhetskopia
+          Spara som fil
         </button>
         <div className="row-btns">
           <button type="button" className="btn btn-dark" onClick={() => fileRef.current?.click()}>
@@ -211,7 +214,7 @@ export function MyProfile() {
             <li>Öppna en skiva, scrolla till Värde och tryck <b>Hämta pris från Discogs</b>. Välj den utgåva som stämmer med din skiva.</li>
           </ol>
           <p className="muted small">
-            Nyckeln är gratis och personlig, så dela den inte med någon. Den sparas bara i den här telefonen och följer med i din säkerhetskopia. Vill du stänga av den trycker du <b>Revoke</b> på samma Discogs-sida.
+            Nyckeln är gratis och personlig, så dela den inte med någon. Den sparas bara i den här telefonen. Den följer med om du sparar säkerhetskopian som fil, men aldrig i den automatiska säkerhetskopian. Vill du stänga av den trycker du <b>Revoke</b> på samma Discogs-sida.
           </p>
         </details>
       </section>
