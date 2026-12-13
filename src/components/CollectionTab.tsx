@@ -1,5 +1,5 @@
 'use client';
-import { listText, shareWishlist } from '@/lib/share';
+import { listText, prepareListShare, sendPreparedShare, type PreparedShare } from '@/lib/share';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, formatSek, visibleRecords } from '@/lib/selectors';
@@ -53,6 +53,9 @@ export function CollectionTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justAdded]);
 
+  const [sharing, setSharing] = useState(false);
+  const [prepared, setPrepared] = useState<PreparedShare | null>(null);
+  useEffect(() => setPrepared(null), [seg, base]);
   const shareText = useMemo(() => listText(me.name, base, seg), [seg, me.name, base]);
   const keys = activeKeys(filters);
   const removeFilter = (k: FilterKey) => setFilters((f) => ({ ...f, [k]: undefined }));
@@ -127,12 +130,24 @@ export function CollectionTab() {
             <button
               type="button"
               className="btn btn-green btn-sm"
-              disabled={!shareText}
-              onClick={() => shareWishlist(shareText)}
+              disabled={!shareText || sharing}
+              onClick={async () => {
+                if (prepared) {
+                  await sendPreparedShare(prepared);
+                  setPrepared(null);
+                  return;
+                }
+                setSharing(true);
+                try {
+                  setPrepared(await prepareListShare(me.name, base, seg));
+                } finally {
+                  setSharing(false);
+                }
+              }}
             >
-              Dela via SMS
+              {sharing ? 'Gör bilden …' : prepared ? 'Bilden är klar – skicka' : 'Dela via SMS'}
             </button>
-            <Info text={`Skickar artist, titel och år för ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}, inte bara det som syns just nu. Värden och anteckningar skickas aldrig.`} />
+            <Info text={`Skickar en bild med omslagen och en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, artist, album och år. Värden och anteckningar skickas aldrig.`} />
           </span>
       </div>
 
@@ -226,14 +241,13 @@ function TotalSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (v: Reco
         </div>
         <p className="big-value">
           {formatSek(total)}
-          <Info text={`Summan av dina värden för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte.`} />
+          <Info text={`Summan av dina värden för ${valued.length} av ${owned.length} ägda skivor. Skivor utan värde räknas inte. Värdet sätter du på varje skiva under Värde & pris, själv eller med Discogs prisförslag.`} />
         </p>
         {top && (
           <button type="button" className="row-link" onClick={() => onOpen(top)}>
             Dyraste skivan: {top.release.artist} – {top.release.title}
           </button>
         )}
-        <p className="muted small">Värdet sätter du på varje skiva under Värde &amp; pris, själv eller med Discogs prisförslag.</p>
       </div>
     </div>
   );
