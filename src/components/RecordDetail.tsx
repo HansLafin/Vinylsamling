@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { uid, useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, formatDate, formatSek, friendsWith, profileById, visibleRecords } from '@/lib/selectors';
 import { matchReleases, pressingLabel } from '@/lib/match';
-import type { Condition, EditableField, RecordView } from '@/lib/types';
+import type { Condition, EditableField, RecordView, Release } from '@/lib/types';
 import { Avatar, CloseButton, Confirm, Cover, Info } from './ui';
 import { useStack } from './stack';
 import { SpotifyPlayer } from './SpotifyPlayer';
@@ -154,7 +154,7 @@ export function RecordDetail({ recordId, play = false }: { recordId: string; pla
         <CloseButton onClick={pop} />
       </div>
       <header className="detail-head">
-        <Cover release={r} />
+        <Sleeve release={r} />
         <div>
           <h1>{r.title}</h1>
           <p className="artist">{r.artist}</p>
@@ -326,5 +326,70 @@ function FetchCover({ recordId, artist, title, cover }: { recordId: string; arti
       {state === 'ok' && <p className="muted small ok-text">✓ Omslaget är hämtat.</p>}
       {state === 'idle' && own && auto.done && !auto.coverUrl && <p className="muted small">Hittade inget omslag. {cover ? 'Ditt eget foto visas.' : ''}</p>}
     </div>
+  );
+}
+
+/** Färg från omslaget (snitt av pixlarna). Går det inte (t.ex. bilden får inte läsas) används en färg från namnet. */
+function useCoverTint(url: string | null, seed: string): string {
+  const fallback = (() => {
+    let h = 0;
+    for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return `hsl(${h % 360} 45% 35%)`;
+  })();
+  const [tint, setTint] = useState<string | null>(null);
+  useEffect(() => {
+    setTint(null);
+    if (!url) return;
+    let alive = true;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 8;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        if (!g) return;
+        g.drawImage(img, 0, 0, 8, 8);
+        const d = g.getImageData(0, 0, 8, 8).data;
+        let r = 0, gr = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          r += d[i];
+          gr += d[i + 1];
+          b += d[i + 2];
+        }
+        const n = d.length / 4;
+        if (alive) setTint(`rgb(${Math.round(r / n)} ${Math.round(gr / n)} ${Math.round(b / n)})`);
+      } catch {}
+    };
+    img.src = url;
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return tint ?? fallback;
+}
+
+/** Omslaget med skivan bakom. Skivan glider ut och snurrar när den spelar, och sidan tonas i omslagets färg. */
+function Sleeve({ release }: { release: Release }) {
+  const found = useAlbumInfo(release.artist, release.title, { coverUrl: release.coverUrl?.startsWith('data:') ? null : release.coverUrl });
+  const url = found.coverUrl || release.coverUrl || null;
+  const tint = useCoverTint(url, release.artist + release.title);
+  const [spinning, setSpinning] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; playing: boolean }>).detail;
+      if (d?.id === release.id) setSpinning(d.playing);
+    };
+    window.addEventListener('mvw-playing', on);
+    return () => window.removeEventListener('mvw-playing', on);
+  }, [release.id]);
+  return (
+    <>
+      <div className="detail-tint" style={{ ['--tint' as string]: tint }} aria-hidden />
+      <div className={'sleeve' + (spinning ? ' spinning' : '')}>
+        <span className="sleeve-disc" aria-hidden />
+        <Cover release={release} />
+      </div>
+    </>
   );
 }

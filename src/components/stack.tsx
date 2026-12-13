@@ -7,7 +7,8 @@ export type View =
   | { kind: 'record'; recordId: string; play?: boolean }
   | { kind: 'edit'; recordId: string }
   | { kind: 'profile' }
-  | { kind: 'import' };
+  | { kind: 'import' }
+  | { kind: 'stats' };
 
 interface StackCtx {
   stack: View[];

@@ -138,6 +138,11 @@ export function CollectionTab() {
               Totalt värde
             </button>
           )}
+          {seg === 'owned' && (
+            <button type="button" className="link" onClick={() => push({ kind: 'stats' })}>
+              Statistik
+            </button>
+          )}
             <button
               type="button"
               className="btn btn-green btn-sm"
@@ -157,7 +162,7 @@ export function CollectionTab() {
             >
               {sharing ? 'Gör länken …' : 'Dela via SMS'}
             </button>
-            <Info text={`Skickar en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, artist, album och år, sorterad på artist. Listan ligger i själva länken, så den räcker för tusentals skivor. Värden och anteckningar skickas aldrig.`} />
+            <Info text={`Skickar en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, album och artist. Listan ligger i själva länken, så den räcker för tusentals skivor. Värden och anteckningar skickas aldrig.`} />
           </span>
       </div>
 
