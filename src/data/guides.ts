@@ -8,7 +8,7 @@ export const GUIDES: Guide[] = [
   {
     title: 'Så fungerar appen',
     paragraphs: [
-      'Samlingen: dina skivor. Överst väljer du Äger, Önskelista eller Tips. Tryck på ett omslag för att öppna skivan. Du kan sortera, filtrera och söka.',
+      'Samlingen: dina skivor. Överst väljer du Äger, Önskelista eller Tips. Tryck på ett omslag för att öppna skivan. Du kan sortera, filtrera och söka. Sorterar du på artist, betyg eller skick delas skivorna in under gröna rubriker. Äger, Önskelista, Tips, sökrutan och sorteringen stannar kvar överst när du scrollar, och gruppens rubrik stannar under dem. Sorterar du på artist och har minst 20 skivor dyker en bokstavslist upp längs högerkanten när du scrollat ner en bit. Tryck på en bokstav, eller dra fingret längs listen, för att hoppa dit.',
       'Fota skiva: lägg in en ny skiva. Appen guidar dig foto för foto.',
       'Sök: leta upp en artist eller ett album, se artistens bästa album, priser och var du kan köpa skivan.',
       'Butiker: skivbutiker nära dig på en karta, med öppettider.',

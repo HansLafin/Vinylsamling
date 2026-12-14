@@ -3,10 +3,11 @@ import { listText, prepareListShare, sendPreparedShare, type PreparedShare } fro
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { CONDITION_LABEL, CONDITION_ORDER, visibleRecords } from '@/lib/selectors';
-import { activeKeys, applyFilters, countFor, filterLabel, searchList, sortList, SORT_LABEL, type FilterKey, type Filters, type SortKey } from '@/lib/filters';
+import { activeKeys, applyFilters, countFor, filterLabel, groupOf, searchList, sortList, SORT_LABEL, type FilterKey, type Filters, type SortKey } from '@/lib/filters';
 import { MY_RATING_LABEL, type MyRating, type Profile, type RecordView } from '@/lib/types';
 import { Avatar, CloseButton, Info, Segmented } from './ui';
 import { Gallery } from './Gallery';
+import { AzIndex } from './AzIndex';
 import { TipsCard } from './Tips';
 import { useGenreFill } from './GenreFill';
 import { useCloudAuto } from './CloudBackup';
@@ -109,6 +110,29 @@ export function CollectionTab() {
   const removeFilter = (k: FilterKey) => setFilters((f) => ({ ...f, [k]: undefined }));
   const open = (v: RecordView) => push({ kind: 'record', recordId: v.record.id });
 
+  // Höjden på de fasta menyerna överst, så att grupprubrikerna stannar precis under dem.
+  const headRef = useRef<HTMLDivElement>(null);
+  const [headH, setHeadH] = useState(0);
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setHeadH(el.offsetHeight));
+    ro.observe(el);
+    setHeadH(el.offsetHeight);
+    return () => ro.disconnect();
+  }, []);
+  const stickTop = Math.max(0, headH - 5);
+  const grouping = useMemo(() => (view === 'tips' ? undefined : groupOf(sort)), [view, sort]);
+  const letters = useMemo(() => {
+    if (!grouping?.letter || shown.length < 20) return [];
+    const out: string[] = [];
+    for (const v of shown) {
+      const l = grouping.letter(v);
+      if (!out.includes(l)) out.push(l);
+    }
+    return out.length >= 2 ? out : [];
+  }, [grouping, shown]);
+
   const items = shown.map((view) => ({
     view,
     isNew: view.record.id === newId,
@@ -118,6 +142,7 @@ export function CollectionTab() {
     <div className="page">
       <ProfileRow />
       {data.records.length === 0 && <Welcome />}
+      <div className="coll-head" ref={headRef}>
       <Segmented
         label="Samlingen"
         value={view}
@@ -128,14 +153,8 @@ export function CollectionTab() {
           { value: 'tips', label: 'Tips' },
         ]}
       />
-
-      {view === 'tips' ? (
-        <div key="tips" className={swapClass}>
-          <TipsCard />
-        </div>
-      ) : (
+      {view !== 'tips' && (
         <>
-
       <div className="toolbar">
         <div className="search">
           <input type="search" inputMode="search" placeholder="Sök" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Sök i samlingen" />
@@ -172,6 +191,17 @@ export function CollectionTab() {
           </button>
         </div>
       )}
+        </>
+      )}
+      {letters.length > 0 && <AzIndex key={view} letters={letters} headRef={headRef} />}
+      </div>
+
+      {view === 'tips' ? (
+        <div key="tips" className={swapClass}>
+          <TipsCard />
+        </div>
+      ) : (
+        <>
 
       <div className="list-head">
         <span>
@@ -201,8 +231,8 @@ export function CollectionTab() {
           </span>
       </div>
 
-      <div key={view} className={swapClass}>
-      <Gallery items={items} badge={seg === 'wanted' ? (v) => (v.record.myRating ? MY_RATING_LABEL[v.record.myRating] : null) : undefined} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
+      <div key={view} className={swapClass} style={{ ['--stick' as string]: `${stickTop}px` }}>
+      <Gallery items={items} groupOf={grouping} stickTop={stickTop} badge={seg === 'wanted' ? (v) => (v.record.myRating ? MY_RATING_LABEL[v.record.myRating] : null) : undefined} onOpen={open} onPlay={(v) => push({ kind: 'record', recordId: v.record.id, play: true })} scrollToId={newId} empty={q || keys.length ? 'Inga skivor matchar.' : seg === 'owned' ? 'Inga skivor ännu.' : 'Önskelistan är tom.'} />
       </div>
         </>
       )}
