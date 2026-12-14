@@ -41,9 +41,9 @@ export function TurntableBg() {
             <stop offset="1" stopColor="#0a0b0a" />
           </linearGradient>
           <radialGradient id="ttLabel" cx="40%" cy="35%" r="75%">
-            <stop offset="0" stopColor="#4af58c" />
-            <stop offset=".6" stopColor="#1db954" />
-            <stop offset="1" stopColor="#0c6b2f" />
+            <stop offset="0" style={{ stopColor: 'var(--acc-light)' }} />
+            <stop offset=".6" style={{ stopColor: 'var(--green)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--acc-dark)' }} />
           </radialGradient>
           <radialGradient id="ttVinyl" cx="50%" cy="50%" r="50%">
             <stop offset="0" stopColor="#1a1a1a" />
@@ -80,9 +80,9 @@ export function TurntableBg() {
             <circle key={r} cx={CX} cy={CY} r={r} fill="none" stroke="#262928" strokeWidth=".9" />
           ))}
           <circle cx={CX} cy={CY} r="60" fill="url(#ttLabel)" />
-          <circle cx={CX} cy={CY} r="60" fill="none" stroke="#0a5a27" strokeWidth="2" />
-          <text x={CX} y={CY - 16} textAnchor="middle" fontSize="13" fontWeight="800" letterSpacing="2" fill="#04230d" fontFamily="system-ui">VINYL</text>
-          <text x={CX} y={CY + 30} textAnchor="middle" fontSize="9" fill="#04230d" fontFamily="system-ui">33⅓ RPM</text>
+          <circle cx={CX} cy={CY} r="60" fill="none" style={{ stroke: 'var(--acc-ring)' }} strokeWidth="2" />
+          <text x={CX} y={CY - 16} textAnchor="middle" fontSize="13" fontWeight="800" letterSpacing="2" style={{ fill: 'var(--acc-text)' }} fontFamily="system-ui">VINYL</text>
+          <text x={CX} y={CY + 30} textAnchor="middle" fontSize="9" style={{ fill: 'var(--acc-text)' }} fontFamily="system-ui">33⅓ RPM</text>
           <rect x={CX - 3} y={CY - 58} width="6" height="14" rx="3" fill="#ffffffcc" />
         </g>
         {/* Ljusreflexer som står still medan skivan snurrar */}
@@ -98,12 +98,12 @@ export function TurntableBg() {
         <g className="tt-arm">
           <path d="M735 78 L715 225 L632 290" fill="none" stroke="url(#ttArm)" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
           <rect x="604" y="278" width="40" height="24" rx="5" transform="rotate(-42 624 290)" fill="#dfe4e0" />
-          <circle cx="616" cy="298" r="3" fill="#1db954" />
+          <circle cx="616" cy="298" r="3" style={{ fill: 'var(--green)' }} />
         </g>
 
         {/* Reglage */}
-        <circle cx="735" cy="400" r="16" fill="#1b1e1c" stroke="#1db954" strokeWidth="3" />
-        <circle className="tt-led" cx="60" cy="410" r="6" fill="#1db954" />
+        <circle cx="735" cy="400" r="16" fill="#1b1e1c" style={{ stroke: 'var(--green)' }} strokeWidth="3" />
+        <circle className="tt-led" cx="60" cy="410" r="6" style={{ fill: 'var(--green)' }} />
       </svg>
     </div>
   );
