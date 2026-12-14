@@ -105,3 +105,30 @@ export function sortList(list: RecordView[], key: SortKey): RecordView[] {
   };
   return [...list].sort(cmp[key]);
 }
+
+/** Rubriker i listan: sorterat på artist, betyg eller skick delas skivorna in i grupper. */
+export interface GroupOf {
+  key: (v: RecordView) => string;
+  label: (v: RecordView) => string;
+  /** Bokstav för bokstavslisten (bara vid sortering på artist). */
+  letter?: (v: RecordView) => string;
+}
+
+/** Första bokstaven i en sorteringsnyckel: A–Z, annars # (siffror, tecken, tomt). */
+export function letterOf(key: string): string {
+  const c = key.charAt(0);
+  return c >= 'a' && c <= 'z' ? c.toUpperCase() : '#';
+}
+
+export function groupOf(sort: SortKey): GroupOf | undefined {
+  switch (sort) {
+    case 'artist':
+      return { key: (v) => artistKey(v.release.artist), label: (v) => v.release.artist || 'Okänd artist', letter: (v) => letterOf(artistKey(v.release.artist)) };
+    case 'mine':
+      return { key: (v) => v.record.myRating ?? 'none', label: (v) => (v.record.myRating ? MY_RATING_LABEL[v.record.myRating] : 'Inget betyg') };
+    case 'condition':
+      return { key: (v) => v.record.condition, label: (v) => CONDITION_LABEL[v.record.condition as Condition] ?? 'Inte bedömt' };
+    default:
+      return undefined;
+  }
+}

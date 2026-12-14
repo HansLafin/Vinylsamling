@@ -128,14 +128,23 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .btn-green { box-shadow: 0 2px 14px #1db95433; }
 .card { animation: enter .35s ease-out both; }
 
-.toolbar {
-  position: sticky; top: -5px; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center;
-  margin: 0 -14px; padding: 8px 14px;
-  /* Genomskinlig när listan ligger överst, så att det gröna skenet syns. Mörk först när
-     skivorna scrollar in under rutan (styrs av hur långt vyn är scrollad). */
-  --tb: clamp(0, (var(--par, 0) - 100) / 60, 1);
-  background: linear-gradient(rgb(7 8 7 / var(--tb)) 80%, rgb(7 8 7 / 0));
+.toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+/* Äger/Önskelista/Tips, sök, filter och sortering stannar överst när du scrollar.
+   Genomskinlig när listan ligger överst, så att det gröna skenet syns. Mörk först när
+   skivorna scrollar in under (styrs av hur långt vyn är scrollad). */
+.coll-head {
+  position: sticky; top: -5px; z-index: 3; display: flex; flex-direction: column; gap: 10px;
+  margin: 0 -14px; padding: 8px 14px 10px;
+  --tb: clamp(0, (var(--par, 0) - 60) / 50, 1);
+  background: linear-gradient(rgb(7 8 7 / var(--tb)) 85%, rgb(7 8 7 / 0));
 }
+/* Rubriker i listan vid sortering på artist, betyg eller skick */
+.gallery-wrap { display: flex; flex-direction: column; gap: 8px; }
+.grp { padding-bottom: 8px; }
+.grp-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--green); }
+.grp-h > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grp-n { flex: none; font-size: 12px; font-weight: 600; color: var(--muted); }
+.grp-h::after { content: ''; flex: 1; min-width: 16px; height: 1px; background: #1db95466; }
 .search { position: relative; }
 .search input, .search-row input, .inline-form input, .erow input, .erow select, .cond-edit input, .finput input {
   width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; min-height: 40px;
@@ -522,9 +531,31 @@ a.srow-main { color: inherit; text-decoration: none; }
   .fold-body, .view-swap, .view-swap.from-left { animation: soft-in .4s ease-out both !important; }
   .spin-disc { animation: spin 1s linear infinite !important; }
   .seg-ind { transition: transform .25s ease !important; }
+  .cover.fade { transition: opacity .45s ease-out !important; }
+  .az { transition: background .15s, opacity .2s !important; }
   .fold.open .fold-chev { transform: none; }
 }
 .newpw-back { position: fixed; inset: 0; z-index: 50; background: #000c; display: grid; align-items: start; padding: max(40px, env(safe-area-inset-top)) 14px 14px; overflow-y: auto; }
 .newpw { display: grid; gap: 10px; background: #111513; }
 .newpw h2 { margin: 0; }
 .textlink.forgot { justify-self: start; padding: 10px 0; min-height: 44px; }
+/* Omslag tonar in när bilden har laddats */
+.cover.fade { opacity: 0; transition: opacity .45s ease-out; }
+.cover.fade.loaded { opacity: 1; }
+
+/* Grupprubriker som stannar överst medan du scrollar genom gruppen.
+   Mörk botten bara när rubriken sitter fast, annars syns skenet bakom. */
+.grp-h { position: sticky; top: calc(var(--stick, 0px)); z-index: 2; margin-left: -14px; margin-right: -14px; padding: 4px 14px; }
+.grp-h.stuck { background: rgb(7 8 7); box-shadow: 0 6px 8px -4px rgb(7 8 7); }
+/* Bokstavslist längs högerkanten (sortering på artist, minst 20 skivor). */
+.az { position: absolute; top: calc(100% + 6px); right: 0; width: 20px; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 11px; padding: 2px 0; transition: background .15s; }
+.az.on { background: #ffffff14; }
+.az button { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--green); font: 600 11px/1 inherit; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.az button.cur { color: #fff; }
+.az-bubble { position: absolute; right: 34px; width: 52px; height: 52px; margin-top: -26px; display: grid; place-items: center; border-radius: 50%; background: var(--green); color: #04140a; font-size: 26px; font-weight: 700; pointer-events: none; box-shadow: 0 4px 18px #000a; }
+.grp-h.stuck::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px; background: rgb(7 8 7); pointer-events: none; }
+.az { transition: background .15s, opacity .2s; }
+.az.hidden { opacity: 0; pointer-events: none; }
+/* Rubriken ska kunna täcka gruppens sista rad när nästa grupp skjuter undan den. */
+.grp-h { margin-bottom: 0; }
+.grp > .gallery { margin-top: 8px; }

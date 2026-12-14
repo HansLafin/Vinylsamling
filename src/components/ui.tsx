@@ -60,9 +60,28 @@ export function Cover({ release, size }: { release: Pick<Release, 'artist' | 'ti
   const found = useAlbumInfo(release.artist, release.title, { coverUrl: ownPhoto ? null : release.coverUrl });
   const coverUrl = ownPhoto ? found.coverUrl || ownPhoto : found.coverUrl;
   const [broken, setBroken] = useState(false);
-  if (coverUrl && !broken)
-    return <img className="cover" src={coverUrl} alt={`${release.artist} – ${release.title}`} loading="lazy" decoding="async" onError={() => setBroken(true)} style={size ? { width: size } : undefined} />;
+  if (coverUrl && !broken) return <FadeImg key={coverUrl} src={coverUrl} alt={`${release.artist} – ${release.title}`} onError={() => setBroken(true)} size={size} />;
   return <GeneratedCover release={release} size={size} />;
+}
+
+/** Omslaget tonar in mjukt när bilden har laddats. Redan sparade bilder visas direkt. */
+function FadeImg({ src, alt, onError, size }: { src: string; alt: string; onError: () => void; size?: number }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <img
+      ref={(el) => {
+        if (el && !loaded && el.complete && el.naturalWidth > 0) setLoaded(true);
+      }}
+      className={'cover fade' + (loaded ? ' loaded' : '')}
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onLoad={() => setLoaded(true)}
+      onError={onError}
+      style={size ? { width: size } : undefined}
+    />
+  );
 }
 
 function GeneratedCover({ release, size }: { release: Pick<Release, 'artist' | 'title'>; size?: number }) {
