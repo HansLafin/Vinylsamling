@@ -13,7 +13,7 @@ export const GUIDES: Guide[] = [
       'Sök: leta upp en artist eller ett album, se artistens bästa album, priser och var du kan köpa skivan.',
       'Butiker: skivbutiker nära dig på en karta, med öppettider.',
       'Guider: den här sidan.',
-      'Min profil: tryck på din bild uppe till vänster. Där finns ditt namn, din bild, den automatiska säkerhetskopian och Discogs-nyckeln för priser.',
+      'Min profil: tryck på din bild uppe till vänster. Där finns ditt namn, din bild, färgtemat, den automatiska säkerhetskopian och Discogs-nyckeln för priser. Under Färgtema väljer du färg på knappar, sken och skivan som snurrar. Klassisk grön ser ut precis som appen gjorde från början.',
     ],
   },
   {

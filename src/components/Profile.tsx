@@ -8,6 +8,7 @@ import type { AppData } from '@/lib/types';
 import { Avatar, CloseButton, Confirm, Info } from './ui';
 import { useStack } from './stack';
 import { CloudCard } from './CloudBackup';
+import { ThemeCard } from './ThemeCard';
 
 export function MyProfile() {
   const { data, me, dispatch } = useStore();
@@ -145,6 +146,8 @@ export function MyProfile() {
           </select>
         </label>
       </section>
+
+      <ThemeCard />
 
       <button type="button" className="btn btn-green wide" onClick={() => push({ kind: 'import' })}>
         Importera skivor

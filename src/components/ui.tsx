@@ -108,7 +108,7 @@ function GeneratedCover({ release, size }: { release: Pick<Release, 'artist' | '
 /* ---------- Profilbild ---------- */
 export function Avatar({ profile, size = 44, ring = false, dot = false }: { profile: Profile; size?: number; ring?: boolean; dot?: boolean }) {
   return (
-    <span className={'avatar' + (ring ? ' ring' : '')} style={{ width: size, height: size, background: profile.color, fontSize: size * 0.42 }}>
+    <span className={'avatar' + (ring ? ' ring' : '')} style={{ width: size, height: size, background: profile.color?.toLowerCase() === '#1db954' ? 'var(--green)' : profile.color, fontSize: size * 0.42 }}>
       {profile.photo ? <img className="avatar-img" src={profile.photo} alt="" /> : profile.name.slice(0, 1).toUpperCase()}
       {dot && <span className="dot" aria-label="Nya skivor" />}
     </span>
