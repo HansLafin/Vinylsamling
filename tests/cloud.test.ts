@@ -115,3 +115,42 @@ describe('glömt lösenordet', () => {
     expect(decodeURIComponent(url)).toContain('redirect_to=https://hanslafin.github.io/Vinylsamling/');
   });
 });
+
+describe('vänkod', () => {
+  it('skapar konto med vänkod och loggar in', async () => {
+    const { acceptInvite, loadSession } = await import('@/lib/cloud');
+    const calls: string[] = [];
+    const f = (async (u: string, i: RequestInit) => {
+      calls.push(u);
+      if (u.includes('/functions/v1/accept-invite')) {
+        expect(JSON.parse(String(i.body))).toEqual({ code: 'abcdefghijklmnopqrstuvwx', name: 'Kalle', email: 'k@ex.se', password: 'hemligt123' });
+        return new Response('{"ok":true}', { status: 200 });
+      }
+      return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_in: 3600, user: { id: 'u2', email: 'k@ex.se' } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const s = await acceptInvite(' abcdefghijklmnopqrstuvwx ', 'Kalle', 'k@ex.se', 'hemligt123', f);
+    expect(s.userId).toBe('u2');
+    expect(loadSession()?.email).toBe('k@ex.se');
+    expect(calls[1]).toContain('grant_type=password');
+  });
+  it('ogiltig kod ger serverns svenska fel och ingen inloggning', async () => {
+    const { acceptInvite, CloudError, signOut, loadSession } = await import('@/lib/cloud');
+    signOut();
+    const f = (async () => new Response('{"error":"Inbjudan är ogiltig, redan använd eller har gått ut"}', { status: 400 })) as unknown as typeof fetch;
+    await expect(acceptInvite('abcdefghijklmnopqrstuvwx', 'K', 'k@ex.se', 'hemligt123', f)).rejects.toThrow(CloudError);
+    await expect(acceptInvite('abcdefghijklmnopqrstuvwx', 'K', 'k@ex.se', 'hemligt123', f)).rejects.toThrow('Inbjudan är ogiltig, redan använd eller har gått ut.');
+    expect(loadSession()).toBeNull();
+  });
+  it('max 5 vänner ger tydligt fel', async () => {
+    const { createInvite, saveSession } = await import('@/lib/cloud');
+    saveSession({ email: 'h@ex.se', userId: 'u1', accessToken: 't', refreshToken: 'r', expiresAt: Date.now() + 3600_000 });
+    const f = (async () => new Response('{"message":"Max 5 vänner (räknat med obesvarade inbjudningar)"}', { status: 400 })) as unknown as typeof fetch;
+    await expect(createInvite(f)).rejects.toThrow('Du har redan 5 vänner');
+  });
+  it('texten till vännen innehåller koden och appens adress', async () => {
+    const { inviteText, APP_URL } = await import('@/lib/cloud');
+    const t = inviteText('KOD123');
+    expect(t).toContain('KOD123');
+    expect(t).toContain(APP_URL);
+  });
+});
