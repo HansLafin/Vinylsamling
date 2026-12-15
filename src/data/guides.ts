@@ -1,6 +1,8 @@
 // Guider: det enda stället i appen där längre hjälptext står synlig.
 export interface Guide {
   title: string;
+  /** Film som visas överst i guiden (filnamn i public/film, utan .mp4) */
+  video?: string;
   paragraphs: string[];
 }
 
@@ -148,6 +150,7 @@ export const GUIDES: Guide[] = [
   },
   {
     title: 'Fotografera en skiva',
+    video: 'fota-skiva',
     paragraphs: [
       'Tryck Fota skiva. Appen guidar dig ett foto i taget. Den börjar med streckkoden och ber bara om fler foton, som etiketten, matrisnumret eller omslaget, när den behöver dem. Du kan hoppa över ett foto.',
       'Med streckkoden letar appen upp skivan och fyller i uppgifterna. Kontrollera sedan katalognummer, skivbolag och land mot din skiva.',
