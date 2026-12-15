@@ -1,0 +1,31 @@
+# Uppdaterar butikslistan från skivkartan.se den 1:a varje månad. Gratis, ingen nyckel.
+name: Uppdatera butikslistan
+on:
+  schedule:
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: update-shops
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/update-shops.mjs
+      - name: Spara och publicera om listan ändrats
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet public/shops-extra.json; then echo "Ingen ändring."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/shops-extra.json
+          git commit -m "Butikslistan uppdaterad från skivkartan.se"
+          git push
+          gh workflow run pages.yml --ref main
