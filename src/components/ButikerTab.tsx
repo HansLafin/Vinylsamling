@@ -29,6 +29,16 @@ function loadCached(): { shops: Shop[]; fetchedAt: string } | null {
   }
 }
 
+/** Flyttar kartan så att nålen hamnar i övre delen av skärmen, ovanför butikens ruta. */
+function keepAboveSheet(m: LMap, mk: Marker) {
+  const el = mk.getElement();
+  const box = m.getContainer().getBoundingClientRect();
+  if (!el) return;
+  const y = el.getBoundingClientRect().top;
+  const target = Math.max(box.top + 40, window.innerHeight * 0.22);
+  if (y > target + 10 || y < box.top) m.panBy([0, y - target], { animate: true });
+}
+
 /** Färg för en besökt butik: guld 4–5 stjärnor, silver 3, brons 1–2, vit utan betyg. */
 function medalOf(v: ShopVisit | undefined) {
   const n = v?.rating ?? 0;
@@ -173,7 +183,10 @@ export function ButikerTab({ active }: { active: boolean }) {
       for (const s of shops) {
         const icon = L.divIcon({ className: 'pin' + (s.vinyl ? ' pin-vinyl' : '') + pinClasses(visitsRef.current[s.id], friendsRef.current[s.id]).map((c) => ' ' + c).join(''), html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 16] });
         const mk = L.marker([s.lat, s.lon], { icon, title: s.name, keyboard: true }).addTo(m);
-        mk.on('click', () => setSel(s));
+        mk.on('click', () => {
+          setSel(s);
+          keepAboveSheet(m, mk);
+        });
         markers.current.set(s.id, mk);
       }
       // Syns inga butiker där kartan startar: zooma ut så att de närmaste syns.
@@ -201,8 +214,9 @@ export function ButikerTab({ active }: { active: boolean }) {
       if (!el) return;
       const want = pinClasses(visits[id], friends[id]);
       for (const c of PIN_STATES) el.classList.toggle(c, want.includes(c));
+      el.classList.toggle('pin-sel', sel?.id === id);
     });
-  }, [visits, friends, all, mapReady]);
+  }, [visits, friends, all, mapReady, sel]);
 
   // Vännernas besök (och dina egna speglas upp) när du öppnar Butiker och är inloggad.
   useEffect(() => {
@@ -221,8 +235,13 @@ export function ButikerTab({ active }: { active: boolean }) {
 
   const show = (s: Shop) => {
     setSel(s);
-    map.current?.setView([s.lat, s.lon], Math.max(map.current.getZoom(), 15));
     scrollInView(host.current, 'start');
+    map.current?.setView([s.lat, s.lon], Math.max(map.current.getZoom(), 15));
+    // Efter rullningen: flytta kartan så att butikens nål syns ovanför rutan.
+    setTimeout(() => {
+      const mk = markers.current.get(s.id);
+      if (map.current && mk) keepAboveSheet(map.current, mk);
+    }, 450);
   };
 
   const locate = () => {
@@ -251,7 +270,7 @@ export function ButikerTab({ active }: { active: boolean }) {
         <button type="button" className="btn btn-dark btn-sm" onClick={() => { setSel(null); setSaved(null); setForm({ shop: null }); }}>
           Lägg till butik
         </button>
-        <Info text="Skivbutiker från OpenStreetMap, en öppen karta som alla kan rätta, plus butiker som ni själva lagt till eller rättat. Gröna nålar är butiker med vinyl eller begagnat. Öppettider kan vara gamla, så kontrollera före besök." />
+        <Info text="Skivbutiker från OpenStreetMap, en öppen karta som alla kan rätta, plus butiker som ni själva lagt till eller rättat. Gröna nålar är butiker med vinyl eller begagnat. Stjärnor är butiker du besökt: guld för bra betyg, silver för mellan, brons för dåligt och vit utan betyg. Blå nålar har bara dina vänner besökt. Tryck på en nål eller stjärna för att se butiken. Öppettider kan vara gamla, så kontrollera före besök." />
       </div>
       {locMsg && <p className="status-box">{locMsg}</p>}
       <div className="map-wrap">
@@ -264,6 +283,8 @@ export function ButikerTab({ active }: { active: boolean }) {
           center={center}
           onCancel={() => setForm(null)}
           onSaved={(e, name) => {
+            // Visa butiken igen med de nya uppgifterna (följer med när listan laddas om).
+            if (form.shop) setSel(form.shop);
             setForm(null);
             setSaved(`Tack! ${name} är sparad och syns nu för alla.`);
             setEdits((cur) => [e, ...cur.filter((x) => x.id !== e.id)]);
@@ -281,19 +302,10 @@ export function ButikerTab({ active }: { active: boolean }) {
           </button>
         </div>
       )}
-      {all && all.length > 0 && (
-        <p className="muted small">
-          {all.length} butiker i Sverige. De närmaste står under kartan.
-          {(() => {
-            const n = all.filter((x) => been(x.id)).length;
-            const fr = all.filter((x) => !been(x.id) && frBeen(x.id).length).length;
-            return (n ? ` Du har besökt ${n}. De är stjärnor på kartan: guld för bra betyg, silver för mellan, brons för dåligt och vit utan betyg.` : '') + (fr ? ` ${fr} har bara dina vänner besökt, de är blå.` : '');
-          })()}
-        </p>
-      )}
 
       {sel && (
-        <section className="card shop-card">
+        <div className="sheet-bg shop-sheet-bg">
+        <section className="sheet shop-card" role="dialog" aria-label={sel.name} onClick={(e) => e.stopPropagation()}>
           <div className="sheet-head">
             <h2>{sel.name}</h2>
             <CloseButton onClick={() => setSel(null)} />
@@ -380,10 +392,11 @@ export function ButikerTab({ active }: { active: boolean }) {
               </a>
             )}
           </div>
-          <button type="button" className="textlink" onClick={() => { setSaved(null); setForm({ shop: sel }); }}>
+          <button type="button" className="textlink" onClick={() => { setSaved(null); setForm({ shop: sel }); setSel(null); }}>
             {sel.address && sel.hours ? 'Rätta uppgifterna' : 'Fyll i det som saknas'}
           </button>
         </section>
+        </div>
       )}
 
       {near.length > 0 && (
