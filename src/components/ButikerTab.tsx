@@ -5,6 +5,8 @@ import type { Map as LMap, Marker } from 'leaflet';
 import { useStore } from '@/lib/store';
 import { PREVIEW } from '@/lib/store';
 import { fetchShops, km, SWEDEN, townPos, type Shop } from '@/lib/shops';
+import { fetchShopEdits, humanHours, mergeShops, type ShopEdit } from '@/lib/shopEdits';
+import { ShopForm } from './ShopForm';
 /** Kartans startläge: från Skåne upp till Västerbotten. */
 const START_BOUNDS: [[number, number], [number, number]] = [[55.35, 11.2], [64.3, 20.4]];
 import { CloseButton, Info, scrollInView } from './ui';
@@ -42,6 +44,29 @@ export function ButikerTab({ active }: { active: boolean }) {
   });
   const [me2, setMe2] = useState<{ lat: number; lon: number } | null>(null);
   const [locMsg, setLocMsg] = useState<string | null>(null);
+  // Rättelser och nya butiker från användarna, och den extra listan från webben.
+  const [edits, setEdits] = useState<ShopEdit[]>([]);
+  const [web, setWeb] = useState<Shop[]>([]);
+  const [form, setForm] = useState<{ shop: Shop | null } | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const loadEdits = () => fetchShopEdits().then(setEdits, () => {});
+  useEffect(() => {
+    if (!active || PREVIEW) return;
+    loadEdits();
+    fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/shops-extra.json`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: Shop[]) => setWeb(Array.isArray(list) ? list.map((x, i) => ({ ...x, id: x.id || `web/${i}`, vinyl: x.vinyl ?? true, source: 'web' as const })) : []))
+      .catch(() => {});
+  }, [active]);
+  const all = useMemo(() => (shops ? mergeShops(shops, web, edits) : null), [shops, web, edits]);
+  // Valda butiken följer med när uppgifterna ändras.
+  useEffect(() => {
+    if (!sel || !all) return;
+    const now = all.find((x) => x.id === sel.id || (sel.baseId && x.baseId === sel.baseId) || (sel.editId && x.editId === sel.editId));
+    if (!now) setSel(null);
+    else if (now !== sel) setSel(now);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all]);
 
   // Hämta butikerna en gång när fliken öppnas första gången.
   useEffect(() => {
@@ -109,6 +134,7 @@ export function ButikerTab({ active }: { active: boolean }) {
   // Nålar för alla butiker.
   useEffect(() => {
     const m = map.current;
+    const shops = all;
     if (!m || !shops) return;
     let alive = true;
     import('leaflet').then((L) => {
@@ -133,15 +159,15 @@ export function ButikerTab({ active }: { active: boolean }) {
     return () => {
       alive = false;
     };
-  }, [shops, mapReady]);
+  }, [all, mapReady]);
 
   const near = useMemo(
     () =>
-      (shops ?? [])
+      (all ?? [])
         .map((s) => ({ s, d: km(center, s) }))
         .sort((a, b) => a.d - b.d)
         .slice(0, 12),
-    [shops, center],
+    [all, center],
   );
 
   const show = (s: Shop) => {
@@ -173,20 +199,40 @@ export function ButikerTab({ active }: { active: boolean }) {
         <button type="button" className="btn btn-green btn-sm" onClick={locate}>
           Visa butiker nära mig
         </button>
-        <Info text="Skivbutiker från OpenStreetMap, en öppen karta som alla kan rätta. Gröna nålar är butiker med vinyl eller begagnat. Öppettider kan vara gamla, så kontrollera före besök. Skivmässor finns inte med än." />
+        <button type="button" className="btn btn-dark btn-sm" onClick={() => { setSel(null); setSaved(null); setForm({ shop: null }); }}>
+          Lägg till butik
+        </button>
+        <Info text="Skivbutiker från OpenStreetMap, en öppen karta som alla kan rätta, plus butiker som ni själva lagt till eller rättat. Gröna nålar är butiker med vinyl eller begagnat. Öppettider kan vara gamla, så kontrollera före besök." />
       </div>
       {locMsg && <p className="status-box">{locMsg}</p>}
-      <div className="map" ref={host} role="application" aria-label="Karta med skivbutiker" />
+      <div className="map-wrap">
+        <div className="map" ref={host} role="application" aria-label="Karta med skivbutiker" />
+        {form && !form.shop && <span className="map-cross" aria-hidden />}
+      </div>
+      {form && (
+        <ShopForm
+          shop={form.shop}
+          center={center}
+          onCancel={() => setForm(null)}
+          onSaved={(e, name) => {
+            setForm(null);
+            setSaved(`Tack! ${name} är sparad och syns nu för alla.`);
+            setEdits((cur) => [e, ...cur.filter((x) => x.id !== e.id)]);
+            loadEdits();
+          }}
+        />
+      )}
+      {saved && <p className="status-box">{saved}</p>}
       {!shops && <p className="status-box">Hämtar butiker …</p>}
       {error && (
         <div className="status-box">
-          <p>{error}</p>
+          <p>{web.length > 0 ? 'En del butiker från OpenStreetMap kunde inte hämtas just nu. Listan nedan kan sakna några butiker.' : error}</p>
           <button type="button" className="btn btn-green btn-sm" onClick={() => setShops(null)}>
             Försök igen
           </button>
         </div>
       )}
-      {shops && shops.length > 0 && <p className="muted small">{shops.length} butiker i Sverige. De närmaste står under kartan.</p>}
+      {all && all.length > 0 && <p className="muted small">{all.length} butiker i Sverige. De närmaste står under kartan.</p>}
 
       {sel && (
         <section className="card shop-card">
@@ -194,13 +240,20 @@ export function ButikerTab({ active }: { active: boolean }) {
             <h2>{sel.name}</h2>
             <CloseButton onClick={() => setSel(null)} />
           </div>
-          {sel.address && <p>{sel.address}</p>}
+          <div className="erow">
+            <span className="flabel">Adress</span>
+            {sel.address ? <span>{sel.city && !sel.address.includes(sel.city) ? `${sel.address}, ${sel.city}` : sel.address}</span> : <span className="missing">Adress saknas. Vägbeskrivningen hittar ändå rätt plats.</span>}
+          </div>
           {me2 && <p className="muted small">{km(me2, sel).toFixed(1).replace('.', ',')} km från dig</p>}
           <div className="erow">
             <span className="flabel">Öppettider</span>
-            <span>{sel.hours ?? 'Saknas i OpenStreetMap'}</span>
+            {sel.hours ? <span className="hours">{humanHours(sel.hours)}</span> : <span className="missing">Öppettider saknas. Ring eller titta på butikens webbplats före besök.</span>}
           </div>
-          <p className="muted small">Kontrollera före besök. Källa: OpenStreetMap{fetchedAt ? `, hämtat ${new Date(fetchedAt).toLocaleDateString('sv-SE')}` : ''}.</p>
+          {sel.note && !sel.editId && <p className="missing">{sel.note}</p>}
+          <p className="muted small">
+            Kontrollera före besök. Källa:{' '}
+            {sel.editId ? `rättad av en användare ${new Date(sel.editedAt ?? '').toLocaleDateString('sv-SE')}` : sel.source === 'web' ? sel.srcName || 'butikslista från webben' : `OpenStreetMap${sel.alsoFrom ? ` och ${sel.alsoFrom}` : ''}${fetchedAt ? `, hämtat ${new Date(fetchedAt).toLocaleDateString('sv-SE')}` : ''}`}.
+          </p>
           <div className="row-btns">
             <a className="btn btn-green btn-sm" href={`https://maps.apple.com/?daddr=${sel.lat},${sel.lon}&q=${encodeURIComponent(sel.name)}`} target="_blank" rel="noreferrer">
               Vägbeskrivning
@@ -216,6 +269,9 @@ export function ButikerTab({ active }: { active: boolean }) {
               </a>
             )}
           </div>
+          <button type="button" className="textlink" onClick={() => { setSaved(null); setForm({ shop: sel }); }}>
+            {sel.address && sel.hours ? 'Rätta uppgifterna' : 'Fyll i det som saknas'}
+          </button>
         </section>
       )}
 

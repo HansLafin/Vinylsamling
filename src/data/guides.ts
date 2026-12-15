@@ -11,7 +11,7 @@ export const GUIDES: Guide[] = [
       'Samlingen: dina skivor. Överst väljer du Äger, Önskelista eller Tips. Tryck på ett omslag för att öppna skivan. Du kan sortera, filtrera och söka. Sorterar du på artist, betyg eller skick delas skivorna in under gröna rubriker. Äger, Önskelista, Tips, sökrutan och sorteringen stannar kvar överst när du scrollar, och gruppens rubrik stannar under dem. Sorterar du på artist och har minst 20 skivor dyker en bokstavslist upp längs högerkanten när du scrollat ner en bit. Tryck på en bokstav, eller dra fingret längs listen, för att hoppa dit.',
       'Fota skiva: lägg in en ny skiva. Appen guidar dig foto för foto.',
       'Sök: leta upp en artist eller ett album, se artistens bästa album, priser och var du kan köpa skivan.',
-      'Butiker: skivbutiker nära dig på en karta, med öppettider.',
+      'Butiker: skivbutiker nära dig på en karta, med adress, öppettider och vägbeskrivning. Saknas något kan du fylla i det med Rätta uppgifterna, och med Lägg till butik lägger du till en butik som fattas. Det du sparar syns för alla. Du behöver vara inloggad under Min profil (Automatisk säkerhetskopia).',
       'Guider: den här sidan.',
       'Min profil: tryck på din bild uppe till vänster. Där finns ditt namn, din bild, färgtemat, den automatiska säkerhetskopian och Discogs-nyckeln för priser. Under Färgtema väljer du färg på knappar, sken och skivan som snurrar, och om menyerna överst ska vara av glas (Av, Mild eller Stark). Grön med Glaseffekt Av ser ut som appen gjorde innan glaset kom, och Klassisk grön är den allra första versionen.',
     ],
@@ -221,7 +221,7 @@ export const GUIDES: Guide[] = [
     title: 'Vad appen sparar',
     paragraphs: [
       'Allt du skriver in sparas i telefonen: ditt namn, din bild, dina skivor, skick, anteckningar, ditt betyg, värden och prishistorik, tips du tagit bort, och din Discogs-nyckel om du lagt in en. Är du inloggad på den automatiska säkerhetskopian sparas en kopia av samlingen, utan Discogs-nyckeln, på ett säkert ställe på nätet som bara du kommer åt.',
-      'Appen hämtar uppgifter från MusicBrainz (sökning och streckkoder), Wikidata (kritikernas betyg och Spotify-album), Apple och Deezer (omslag och album), Spotify (spelaren), OpenStreetMap (butiker och karta), Discogs (priser, med din nyckel) och ECB (växelkurser). Inget säljs vidare och appen har ingen reklam.',
+      'Appen hämtar uppgifter från MusicBrainz (sökning och streckkoder), Wikidata (kritikernas betyg och Spotify-album), Apple och Deezer (omslag och album), Spotify (spelaren), OpenStreetMap och skivkartan.se (butiker och karta), Discogs (priser, med din nyckel) och ECB (växelkurser). Inget säljs vidare och appen har ingen reklam.',
     ],
   },
   {
