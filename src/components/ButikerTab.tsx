@@ -142,7 +142,7 @@ export function ButikerTab({ active }: { active: boolean }) {
       markers.current.forEach((mk) => mk.remove());
       markers.current.clear();
       for (const s of shops) {
-        const icon = L.divIcon({ className: 'pin' + (s.vinyl ? ' pin-vinyl' : ''), html: '<span></span>', iconSize: [26, 26], iconAnchor: [13, 26] });
+        const icon = L.divIcon({ className: 'pin' + (s.vinyl ? ' pin-vinyl' : ''), html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 16] });
         const mk = L.marker([s.lat, s.lon], { icon, title: s.name, keyboard: true }).addTo(m);
         mk.on('click', () => setSel(s));
         markers.current.set(s.id, mk);
