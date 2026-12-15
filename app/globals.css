@@ -92,7 +92,10 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .tabbtn { border: 0; background: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: color-mix(in srgb, var(--muted) 45%, #fff); font-size: 11px; font-weight: 600; -webkit-font-smoothing: antialiased; cursor: pointer; white-space: nowrap; transition: background .25s, color .25s; }
 .tabbtn svg { width: 20px; height: 20px; color: var(--green); }
 .tabbtn.on { background: var(--green); color: var(--green-ink); }
-.tabbtn.on svg { opacity: 1; color: var(--green-ink); animation: bounce .45s cubic-bezier(.3, 1.6, .5, 1); }
+.tabbtn.on svg { color: var(--green-ink); }
+/* Flikknapparna ska alltid vara knivskarpa: inget sken, inget filter, ingen skalning, inte heller när man trycker. */
+.tabbtn, .tabbtn:active, .tabbtn.on, .tabbtn svg { box-shadow: none !important; filter: none !important; transform: none !important; animation: none !important; text-shadow: none; }
+.tabbtn:active:not(.on) { background: rgb(255 255 255 / .06); }
 @keyframes bounce { 40% { transform: translateY(-3px) scale(1.12); } }
 
 /* ---------- Knappar ---------- */
@@ -525,8 +528,8 @@ a.srow-main { color: inherit; text-decoration: none; }
 .fold-chev { transition: transform .25s ease; }
 .fold.open .fold-chev { transform: rotate(180deg); }
 /* 2. Knappar och omslag krymper lite när du trycker */
-.btn, .press, .fold-btn, .seg button, .play-round, .tabbtn, .chip { transition: transform .12s ease, filter .12s ease, background .25s, color .25s, box-shadow .25s; }
-.fold-btn:active, .seg button:active, .play-round:active, .tabbtn:active, .chip:active { transform: scale(.9); filter: brightness(1.3); }
+.btn, .press, .fold-btn, .seg button, .play-round, .chip { transition: transform .12s ease, filter .12s ease, background .25s, color .25s, box-shadow .25s; }
+.fold-btn:active, .seg button:active, .play-round:active, .chip:active { transform: scale(.9); filter: brightness(1.3); }
 /* 4. ▶ blir en snurrande skiva medan albumet letas upp */
 .play-round.busy { opacity: 1; animation: none; }
 .spin-disc { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; vertical-align: -0.25em; background: radial-gradient(circle, var(--green) 0 18%, #0b0d0c 19% 24%, #222824 25% 31%, #0b0d0c 32% 40%, #222824 41% 48%, #0b0d0c 49% 100%); border: 1px solid rgb(var(--acc-rgb) / 0.5333); animation: spin 1s linear infinite; }
@@ -544,7 +547,7 @@ a.srow-main { color: inherit; text-decoration: none; }
 /* Minska rörelse i telefonen: samma fyra animationer, men som mjuk toning i stället för rörelse. */
 @keyframes soft-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .fold-btn:active, .seg button:active, .play-round:active, .tabbtn:active, .chip:active { transform: none; filter: brightness(1.35); }
+  .fold-btn:active, .seg button:active, .play-round:active, .chip:active { transform: none; filter: brightness(1.35); }
   .btn:not(:disabled):active, .press:active { filter: brightness(1.35) !important; transition: filter .12s !important; }
   .fold-body { animation: soft-in .4s ease-out both !important; }
   .view-swap, .view-swap.from-left { animation: soft-in .4s ease-out backwards !important; }

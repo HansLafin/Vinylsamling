@@ -144,7 +144,7 @@ function Shell() {
             </main>
             <nav className="tabbar" aria-label="Flikar">
               {TABS.map((t) => (
-                <button key={t.id} type="button" className={'tabbtn press' + (tab === t.id ? ' on' : '')} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+                <button key={t.id} type="button" className={'tabbtn' + (tab === t.id ? ' on' : '')} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
                   {t.icon}
                   <span>{t.label}</span>
                 </button>
