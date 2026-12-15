@@ -683,3 +683,10 @@ html[data-theme="is"] {
 .check-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
 .check-row input { width: 20px; height: 20px; accent-color: var(--green); flex: none; }
 .finput-area { width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; resize: vertical; font: inherit; font-size: 14px; color: inherit; }
+
+/* Instruktionsfilm i guider och i i-rutan under Fota skiva */
+.guide-video { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.guide-video video { display: block; width: 100%; max-width: 320px; aspect-ratio: 9 / 16; margin: 0 auto; border-radius: 14px; background: #000; border: 1px solid var(--line); }
+.guide-video-cap { font-size: 13px; }
+.tab-title .info { vertical-align: 3px; margin-left: 4px; }
+.info-pop .guide-video video { max-width: 200px; }

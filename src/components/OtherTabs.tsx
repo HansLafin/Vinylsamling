@@ -12,6 +12,7 @@ import { releaseMatrix } from '@/lib/discogs';
 import { readBarcode } from '@/lib/barcode';
 import { PREVIEW } from '@/lib/store';
 import { Cover, Info } from './ui';
+import { GuideVideo } from './GuideVideo';
 import { useAlbumInfo } from '@/lib/albumInfo';
 import { FIELDS } from './RecordDetail';
 import { useAppUi } from './appui';
@@ -297,7 +298,9 @@ export function FotaTab() {
   return (
     <div className="page fota">
       <div className="sheet-head">
-        <h1 className="tab-title">Fota skiva</h1>
+        <h1 className="tab-title">
+          Fota skiva <Info label="Film: så fotar du en skiva" text={<GuideVideo name="fota-skiva" caption="Kort film om hur du fotar en skiva." />} />
+        </h1>
         {started && (
           <button type="button" className="btn btn-dark btn-sm" onClick={reset}>
             Börja om
@@ -457,6 +460,7 @@ export function GuiderTab() {
             </button>
             {open === i && (
               <div className="guide-body">
+                {g.video && <GuideVideo name={g.video} />}
                 {g.paragraphs.map((p) =>
                   p.startsWith('## ') ? (
                     <h3 key={p} className="guide-h">{p.slice(3)}</h3>
