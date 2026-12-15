@@ -674,3 +674,12 @@ html[data-theme="is"] {
 }
 .theme-dot[data-theme-preview="is"] { background: linear-gradient(135deg, #b8f0ff 0%, #4fd8ff 50%, #3a8fe8 100%); }
 .glass-pick { margin-top: 4px; }
+/* Butiker: saknade uppgifter, rättelser och nya butiker */
+.missing { color: var(--muted); font-style: italic; }
+.hours { white-space: pre-line; }
+.map-wrap { position: relative; }
+.map-cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; z-index: 500; pointer-events: none;
+  background: linear-gradient(var(--green), var(--green)) center / 3px 100% no-repeat, linear-gradient(var(--green), var(--green)) center / 100% 3px no-repeat; filter: drop-shadow(0 0 3px #000); }
+.check-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.check-row input { width: 20px; height: 20px; accent-color: var(--green); flex: none; }
+.finput-area { width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; resize: vertical; font: inherit; font-size: 14px; color: inherit; }

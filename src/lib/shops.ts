@@ -13,6 +13,18 @@ export interface Shop {
   website: string | null;
   phone: string | null;
   vinyl: boolean; // taggad med vinyl eller second hand
+  source?: 'osm' | 'web' | 'user';
+  /** Rättad av en användare: id på raden i databasen */
+  editId?: string;
+  /** Den ursprungliga butikens id när den är rättad */
+  baseId?: string;
+  editedAt?: string;
+  /** Varifrån en butik i webblistan kommer, t.ex. skivkartan.se */
+  srcName?: string;
+  /** Webblistan fyllde i uppgifter som saknades i OpenStreetMap */
+  alsoFrom?: string;
+  /** Varning, t.ex. att uppgiften är gammal */
+  note?: string;
 }
 
 export const OVERPASS_QUERY =

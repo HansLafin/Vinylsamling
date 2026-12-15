@@ -7,7 +7,7 @@ import { parseData } from './store';
 // var och en får läsa och skriva styrs i databasen (bara sin egen rad).
 
 export const CLOUD_URL = 'https://hcknbiqjnguffnfmsbcn.supabase.co';
-const PUBLIC_KEY = 'sb_publishable_b_Ffq-UOjYp1DQe5iNRC-A__JP1iVV1';
+export const PUBLIC_KEY = 'sb_publishable_b_Ffq-UOjYp1DQe5iNRC-A__JP1iVV1';
 const SESSION_KEY = 'myvinylworld.cloud.v1';
 /** Hur ofta den automatiska kopian görs. */
 export const AUTO_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -128,7 +128,7 @@ async function token(f: Fetch): Promise<CloudSession> {
   }
 }
 
-async function rest(f: Fetch, path: string, init: RequestInit = {}): Promise<Response> {
+export async function rest(f: Fetch, path: string, init: RequestInit = {}): Promise<Response> {
   const s = await token(f);
   let r: Response;
   try {
