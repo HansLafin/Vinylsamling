@@ -108,6 +108,7 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn-sm { min-height: 30px; padding: 4px 10px; font-size: 12px; }
 .btn.wide { width: 100%; }
+.btn.btn-wrap { white-space: normal; text-align: left; max-width: 100%; overflow-wrap: anywhere; }
 .btn-close { min-height: 32px; padding: 5px 12px; font-size: 13px; }
 .link { background: none; border: 0; color: var(--green); font-weight: 600; cursor: pointer; padding: 6px 0; }
 
@@ -710,3 +711,4 @@ html[data-theme="is"] {
 .dot.friend { background: #4aa3ff !important; }
 .friend-visit, .friend-tag { color: #7dbbff; }
 .friend-visit { font-size: 13px; }
+.blocked-artists { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
