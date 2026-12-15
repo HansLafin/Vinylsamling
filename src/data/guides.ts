@@ -212,7 +212,7 @@ export const GUIDES: Guide[] = [
   {
     title: 'Dela samlingen och önskelistan',
     paragraphs: [
-      'Både under Äger och under Önskelista finns Dela via SMS. Den skickar en länk till en enkel sida med omslag, album och artist för hela listan, i samma ordning som du sorterat. Det står i meddelandet hur listan är sorterad. Värden och anteckningar skickas aldrig.',
+      'Både under Äger och under Önskelista finns knappen Dela. Den öppnar telefonens delningsmeny, så att du kan skicka listan som SMS, mejl eller på annat sätt. Du skickar en länk till en enkel sida med omslag, album och artist för hela listan, i samma ordning som du sorterat. Det står i meddelandet hur listan är sorterad. Värden och anteckningar skickas aldrig.',
       'Den som får länken kan trycka på ett omslag för att leta upp albumet i Spotify.',
       'En kompis kan öppna samma webbadress och få en helt egen, tom samling. Era samlingar är helt oberoende av varandra.',
     ],

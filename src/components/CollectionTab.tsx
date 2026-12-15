@@ -225,9 +225,9 @@ export function CollectionTab() {
                 }
               }}
             >
-              {sharing ? 'Gör länken …' : 'Dela via SMS'}
+              {sharing ? 'Gör länken …' : 'Dela'}
             </button>
-            <Info text={`Skickar en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, album och artist, i samma ordning som du sorterat. Listan ligger i själva länken, så den räcker för tusentals skivor. Värden och anteckningar skickas aldrig.`} />
+            <Info text={`Öppnar telefonens delningsmeny, så att du kan skicka som SMS, mejl eller på annat sätt. Du skickar en länk till en sida med ${seg === 'owned' ? 'hela samlingen' : 'hela önskelistan'}: omslag, album och artist, i samma ordning som du sorterat. Listan ligger i själva länken, så den räcker för tusentals skivor. Värden och anteckningar skickas aldrig.`} />
           </span>
       </div>
 
