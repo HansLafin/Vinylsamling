@@ -29,12 +29,25 @@ function loadCached(): { shops: Shop[]; fetchedAt: string } | null {
   }
 }
 
+/** Färg för en besökt butik: guld 4–5 stjärnor, silver 3, brons 1–2, vit utan betyg. */
+function medalOf(v: ShopVisit | undefined) {
+  const n = v?.rating ?? 0;
+  return n >= 4 ? 'gold' : n === 3 ? 'silver' : n >= 1 ? 'bronze' : 'white';
+}
+const PIN_STATES = ['pin-visited', 'pin-gold', 'pin-silver', 'pin-bronze', 'pin-white', 'pin-friend'];
+/** Klasser för en nål: stjärna i betygets färg om du varit där, blå om bara en vän varit där. */
+function pinClasses(v: ShopVisit | undefined, fr: FriendVisit[] | undefined): string[] {
+  if (v?.visitedAt || v?.rating) return ['pin-visited', `pin-${medalOf(v)}`];
+  return (fr ?? []).some((f) => f.visitedAt || f.rating) ? ['pin-friend'] : [];
+}
+
 export function ButikerTab({ active }: { active: boolean }) {
   const { me, data, dispatch } = useStore();
   const visits = data.shopVisits ?? {};
   const [friends, setFriends] = useState<Record<string, FriendVisit[]>>({});
   /** Besökt eller betygsatt av dig (en anteckning ensam räknas inte som besök). */
   const been = (id: string) => !!(visits[id]?.visitedAt || visits[id]?.rating);
+  const medal = (id: string) => medalOf(visits[id]);
   /** Vänner som besökt eller betygsatt butiken. */
   const frBeen = (id: string) => (friends[id] ?? []).filter((f) => f.visitedAt || f.rating);
   const setVisit = (id: string, patch: { visitedAt?: string | null; rating?: number | null; note?: string | null }) => {
@@ -158,7 +171,7 @@ export function ButikerTab({ active }: { active: boolean }) {
       markers.current.forEach((mk) => mk.remove());
       markers.current.clear();
       for (const s of shops) {
-        const icon = L.divIcon({ className: 'pin' + (s.vinyl ? ' pin-vinyl' : '') + (visitsRef.current[s.id] ? ' pin-visited' : friendsRef.current[s.id]?.length ? ' pin-friend' : ''), html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 16] });
+        const icon = L.divIcon({ className: 'pin' + (s.vinyl ? ' pin-vinyl' : '') + pinClasses(visitsRef.current[s.id], friendsRef.current[s.id]).map((c) => ' ' + c).join(''), html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 16] });
         const mk = L.marker([s.lat, s.lon], { icon, title: s.name, keyboard: true }).addTo(m);
         mk.on('click', () => setSel(s));
         markers.current.set(s.id, mk);
@@ -186,8 +199,8 @@ export function ButikerTab({ active }: { active: boolean }) {
     markers.current.forEach((mk, id) => {
       const el = mk.getElement();
       if (!el) return;
-      el.classList.toggle('pin-visited', been(id));
-      el.classList.toggle('pin-friend', !been(id) && frBeen(id).length > 0);
+      const want = pinClasses(visits[id], friends[id]);
+      for (const c of PIN_STATES) el.classList.toggle(c, want.includes(c));
     });
   }, [visits, friends, all, mapReady]);
 
@@ -274,7 +287,7 @@ export function ButikerTab({ active }: { active: boolean }) {
           {(() => {
             const n = all.filter((x) => been(x.id)).length;
             const fr = all.filter((x) => !been(x.id) && frBeen(x.id).length).length;
-            return (n ? ` Du har besökt ${n}, de är guldfärgade på kartan.` : '') + (fr ? ` ${fr} har bara dina vänner besökt, de är blå.` : '');
+            return (n ? ` Du har besökt ${n}. De är stjärnor på kartan: guld för bra betyg, silver för mellan, brons för dåligt och vit utan betyg.` : '') + (fr ? ` ${fr} har bara dina vänner besökt, de är blå.` : '');
           })()}
         </p>
       )}
@@ -380,12 +393,12 @@ export function ButikerTab({ active }: { active: boolean }) {
             {near.map(({ s, d }) => (
               <li key={s.id} className="srow">
                 <button type="button" className="srow-main" onClick={() => show(s)}>
-                  <span className={'dot' + (s.vinyl ? ' on' : '') + (been(s.id) ? ' visited' : frBeen(s.id).length ? ' friend' : '')} aria-hidden />
+                  <span className={'dot' + (s.vinyl ? ' on' : '') + (been(s.id) ? ` visited ${medal(s.id)}` : frBeen(s.id).length ? ' friend' : '')} aria-hidden />
                   <span className="stext">
                     <b>{s.name}</b>
                     <span className="muted small">
                       {d.toFixed(1).replace('.', ',')} km{s.city ? ` · ${s.city}` : ''}
-                      {been(s.id) && <span className="visit-tag"> · Besökt{visits[s.id].rating ? ` ${'★'.repeat(visits[s.id].rating!)}` : ''}</span>}
+                      {been(s.id) && <span className={`visit-tag ${medal(s.id)}`}> · Besökt{visits[s.id].rating ? ` ${'★'.repeat(visits[s.id].rating!)}` : ''}</span>}
                       {frBeen(s.id).length ? <span className="friend-tag"> · {frBeen(s.id).map((f) => f.name).join(', ')} har besökt</span> : null}
                     </span>
                   </span>
