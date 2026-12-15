@@ -33,11 +33,16 @@ export function ButikerTab({ active }: { active: boolean }) {
   const { me, data, dispatch } = useStore();
   const visits = data.shopVisits ?? {};
   const [friends, setFriends] = useState<Record<string, FriendVisit[]>>({});
-  const setVisit = (id: string, patch: { visitedAt?: string | null; rating?: number | null }) => {
+  /** Besökt eller betygsatt av dig (en anteckning ensam räknas inte som besök). */
+  const been = (id: string) => !!(visits[id]?.visitedAt || visits[id]?.rating);
+  /** Vänner som besökt eller betygsatt butiken. */
+  const frBeen = (id: string) => (friends[id] ?? []).filter((f) => f.visitedAt || f.rating);
+  const setVisit = (id: string, patch: { visitedAt?: string | null; rating?: number | null; note?: string | null }) => {
     dispatch({ type: 'setShopVisit', id, patch });
     const next: ShopVisit = { ...(visits[id] ?? {}) };
     if (patch.visitedAt !== undefined) next.visitedAt = patch.visitedAt ?? undefined;
     if (patch.rating !== undefined) next.rating = patch.rating ?? undefined;
+    if (patch.note !== undefined) next.note = (patch.note ?? '').trim().slice(0, 500) || undefined;
     pushVisit(id, next).catch(() => {});
   };
   const host = useRef<HTMLDivElement>(null);
@@ -181,8 +186,8 @@ export function ButikerTab({ active }: { active: boolean }) {
     markers.current.forEach((mk, id) => {
       const el = mk.getElement();
       if (!el) return;
-      el.classList.toggle('pin-visited', !!visits[id]);
-      el.classList.toggle('pin-friend', !visits[id] && !!friends[id]?.length);
+      el.classList.toggle('pin-visited', been(id));
+      el.classList.toggle('pin-friend', !been(id) && frBeen(id).length > 0);
     });
   }, [visits, friends, all, mapReady]);
 
@@ -267,8 +272,8 @@ export function ButikerTab({ active }: { active: boolean }) {
         <p className="muted small">
           {all.length} butiker i Sverige. De närmaste står under kartan.
           {(() => {
-            const n = all.filter((x) => visits[x.id]).length;
-            const fr = all.filter((x) => !visits[x.id] && friends[x.id]?.length).length;
+            const n = all.filter((x) => been(x.id)).length;
+            const fr = all.filter((x) => !been(x.id) && frBeen(x.id).length).length;
             return (n ? ` Du har besökt ${n}, de är guldfärgade på kartan.` : '') + (fr ? ` ${fr} har bara dina vänner besökt, de är blå.` : '');
           })()}
         </p>
@@ -299,7 +304,7 @@ export function ButikerTab({ active }: { active: boolean }) {
                   {v?.visitedAt ? (
                     <span className="visit-row">
                       <span className="visit-done">✓ Besökt {new Date(v.visitedAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-                      <button type="button" className="textlink inline" onClick={() => setVisit(id, { visitedAt: null, rating: null })}>
+                      <button type="button" className="textlink inline" onClick={() => setVisit(id, { visitedAt: null, rating: null })} aria-label="Ångra besöket">
                         Ångra
                       </button>
                     </span>
@@ -325,10 +330,17 @@ export function ButikerTab({ active }: { active: boolean }) {
                       </button>
                     ))}
                   </span>
+                  <ShopNote key={id} value={v?.note ?? ''} onSave={(t) => setVisit(id, { note: t || null })} />
                   {(friends[id] ?? []).map((f) => (
                     <span key={f.userId} className="friend-visit">
-                      {f.name}: {f.visitedAt ? `besökt ${new Date(f.visitedAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'betyg'}
-                      {f.rating ? ` · ${'★'.repeat(f.rating)}` : ''}
+                      {f.name}:{' '}
+                      {[
+                        f.visitedAt ? `besökt ${new Date(f.visitedAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' })}` : '',
+                        f.rating ? '★'.repeat(f.rating) : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      {f.note && <span className="friend-note">”{f.note}”</span>}
                     </span>
                   ))}
                 </div>
@@ -368,13 +380,13 @@ export function ButikerTab({ active }: { active: boolean }) {
             {near.map(({ s, d }) => (
               <li key={s.id} className="srow">
                 <button type="button" className="srow-main" onClick={() => show(s)}>
-                  <span className={'dot' + (s.vinyl ? ' on' : '') + (visits[s.id] ? ' visited' : friends[s.id]?.length ? ' friend' : '')} aria-hidden />
+                  <span className={'dot' + (s.vinyl ? ' on' : '') + (been(s.id) ? ' visited' : frBeen(s.id).length ? ' friend' : '')} aria-hidden />
                   <span className="stext">
                     <b>{s.name}</b>
                     <span className="muted small">
                       {d.toFixed(1).replace('.', ',')} km{s.city ? ` · ${s.city}` : ''}
-                      {visits[s.id] && <span className="visit-tag"> · Besökt{visits[s.id].rating ? ` ${'★'.repeat(visits[s.id].rating!)}` : ''}</span>}
-                      {friends[s.id]?.length ? <span className="friend-tag"> · {friends[s.id].map((f) => f.name).join(', ')} har besökt</span> : null}
+                      {been(s.id) && <span className="visit-tag"> · Besökt{visits[s.id].rating ? ` ${'★'.repeat(visits[s.id].rating!)}` : ''}</span>}
+                      {frBeen(s.id).length ? <span className="friend-tag"> · {frBeen(s.id).map((f) => f.name).join(', ')} har besökt</span> : null}
                     </span>
                   </span>
                 </button>
@@ -383,6 +395,44 @@ export function ButikerTab({ active }: { active: boolean }) {
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+/** Din egen anteckning om butiken. Sparas när du trycker Spara eller lämnar rutan. */
+function ShopNote({ value, onSave }: { value: string; onSave: (t: string) => void }) {
+  const [text, setText] = useState(value);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => setText(value), [value]);
+  const changed = text.trim() !== value.trim();
+  const save = () => {
+    if (!changed) return;
+    onSave(text.trim());
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+  return (
+    <div className="shop-note">
+      <label className="rating-label" htmlFor="shop-note">
+        Min anteckning
+      </label>
+      <textarea
+        id="shop-note"
+        className="finput-area"
+        rows={2}
+        maxLength={500}
+        value={text}
+        placeholder="Till exempel bra jazzhylla, trevlig personal …"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+      />
+      {changed ? (
+        <button type="button" className="btn btn-green btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={save}>
+          Spara anteckningen
+        </button>
+      ) : saved ? (
+        <span className="muted small">Sparat ✓</span>
+      ) : null}
     </div>
   );
 }

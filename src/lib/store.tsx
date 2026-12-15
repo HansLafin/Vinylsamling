@@ -23,7 +23,7 @@ export type Action =
   | { type: 'updateSettings'; patch: Partial<Settings> }
   | { type: 'setValue'; releaseId: string; valueSek: number; basis: string; source: string }
   | { type: 'clearValue'; releaseId: string }
-  | { type: 'setShopVisit'; id: string; patch: { visitedAt?: string | null; rating?: number | null } }
+  | { type: 'setShopVisit'; id: string; patch: { visitedAt?: string | null; rating?: number | null; note?: string | null } }
   | { type: 'setReleaseInfo'; releaseId: string; patch: Partial<Pick<Release, 'discogsReleaseId' | 'spotifyAlbumId' | 'coverUrl' | 'mbReleaseGroupId' | 'genre'>> };
 
 const ME = 'me';
@@ -132,7 +132,12 @@ export function reducer(s: AppData, a: Action): AppData {
         if (a.patch.rating) v.rating = a.patch.rating;
         else delete v.rating;
       }
-      if (v.visitedAt || v.rating) all[a.id] = v;
+      if (a.patch.note !== undefined) {
+        const t = (a.patch.note ?? '').trim().slice(0, 500);
+        if (t) v.note = t;
+        else delete v.note;
+      }
+      if (v.visitedAt || v.rating || v.note) all[a.id] = v;
       else delete all[a.id];
       return { ...s, shopVisits: all };
     }
@@ -150,7 +155,8 @@ function parseVisits(raw: unknown): Record<string, ShopVisit> {
     const v: ShopVisit = {};
     if (typeof o.visitedAt === 'string' && !Number.isNaN(Date.parse(o.visitedAt))) v.visitedAt = o.visitedAt;
     if (Number.isInteger(o.rating) && (o.rating as number) >= 1 && (o.rating as number) <= 5) v.rating = o.rating;
-    if (v.visitedAt || v.rating) out[k] = v;
+    if (typeof o.note === 'string' && o.note.trim()) v.note = o.note.trim().slice(0, 500);
+    if (v.visitedAt || v.rating || v.note) out[k] = v;
   }
   return out;
 }

@@ -714,3 +714,6 @@ html[data-theme="is"] {
 .friend-visit, .friend-tag { color: #7dbbff; }
 .friend-visit { font-size: 13px; }
 .blocked-artists { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+.shop-note { display: grid; gap: 6px; width: 100%; margin-top: 6px; justify-items: start; }
+.shop-note textarea { width: 100%; font-size: 16px; }
+.friend-note { display: block; font-style: italic; margin-top: 2px; overflow-wrap: anywhere; }
