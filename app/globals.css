@@ -733,3 +733,9 @@ html[data-theme="is"] {
 .shop-note { display: grid; gap: 6px; width: 100%; margin-top: 6px; justify-items: start; }
 .shop-note textarea { width: 100%; font-size: 16px; }
 .friend-note { display: block; font-style: italic; margin-top: 2px; overflow-wrap: anywhere; }
+
+/* Butikens ruta glider upp nedifrån när man trycker på en nål, så att man slipper rulla. */
+.shop-sheet-bg { background: transparent; pointer-events: none; }
+.shop-sheet-bg .sheet { pointer-events: auto; box-shadow: 0 -8px 30px #000c; }
+.shop-sheet-bg .sheet.shop-card { display: flex; max-height: 62vh; border-radius: 18px 18px 0 0; border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); gap: 8px; }
+.pin.pin-sel { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px #fff) !important; z-index: 1000 !important; }
