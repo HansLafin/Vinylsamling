@@ -25,7 +25,8 @@
   --btn-fill: linear-gradient(150deg, var(--btn-a) 0%, var(--green) 48%, var(--btn-b) 100%);
   --danger: #ff5d5d;
   --tabbar-h: 56px;
-  --head-h: calc(4px + env(safe-area-inset-top));
+  /* Extra luft under klockan: iPhone (iOS 26) suddar ut innehåll som ligger precis under statusraden. */
+  --head-h: calc(16px + env(safe-area-inset-top));
   --par: 0;
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -701,8 +702,20 @@ html[data-theme="is"] {
 .invite-code { font: 600 16px ui-monospace, Menlo, monospace; letter-spacing: .5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; word-break: break-all; user-select: all; -webkit-user-select: all; text-align: center; }
 
 /* Besökta butiker och eget betyg */
-.pin.pin-visited span { background: #f5c542; }
-.dot.visited { background: #f5c542 !important; }
+.pin.pin-visited { filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000a); }
+.pin.pin-visited span { width: 16px; height: 16px; margin: 0; border: 0; border-radius: 0; transform: none; box-shadow: none; background: #f5c542;
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.pin.pin-gold span { background: #f5c542; }
+.pin.pin-silver span { background: #cfd6de; }
+.pin.pin-bronze span { background: #cd7f32; }
+.pin.pin-white span { background: #ffffff; }
+.dot.visited { background: #f5c542 !important; border-radius: 0; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); box-shadow: none; }
+.dot.visited.silver { background: #cfd6de !important; }
+.dot.visited.bronze { background: #cd7f32 !important; }
+.dot.visited.white { background: #ffffff !important; }
+.visit-tag.silver { color: #cfd6de; }
+.visit-tag.bronze { color: #e0974f; }
+.visit-tag.white { color: var(--ink); }
 .visit { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .visit-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .visit-done { color: #f5c542; font-weight: 600; }
