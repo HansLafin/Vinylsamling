@@ -131,6 +131,8 @@ export interface ShopVisit {
   visitedAt?: string;
   /** Ditt betyg, 1–5. */
   rating?: number;
+  /** Din egen anteckning om butiken, högst 500 tecken. */
+  note?: string;
 }
 
 /** Egna inställningar, sparade i telefonen. */
