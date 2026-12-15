@@ -141,4 +141,6 @@ export interface Settings {
   lastBackupAt?: string;
   /** Tips du inte är intresserad av (artist|album). De visas aldrig igen. */
   dismissedTips?: string[];
+  /** Artister du inte vill ha fler tips från (som de skrevs). */
+  blockedTipArtists?: string[];
 }

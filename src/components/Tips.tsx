@@ -16,7 +16,7 @@ const SHOW = 12;
 export function TipsCard() {
   const { data, me, dispatch } = useStore();
   const all = useMemo(() => visibleRecords(data, me.id, me.id), [data, me.id]);
-  const { liked, owned, bad } = useMemo(() => {
+  const { liked, owned, bad: badRated } = useMemo(() => {
     const w = new Map<string, { artist: string; weight: number; bad: number }>();
     for (const v of all) {
       const r = v.record.myRating;
@@ -36,6 +36,8 @@ export function TipsCard() {
     };
   }, [all]);
   const dismissed = useMemo(() => new Set(data.settings?.dismissedTips ?? []), [data.settings?.dismissedTips]);
+  const blockedSig = (data.settings?.blockedTipArtists ?? []).join('|');
+  const bad = useMemo(() => new Set([...badRated, ...(data.settings?.blockedTipArtists ?? []).map(normalize)]), [badRated, blockedSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const sig = liked.map((l) => l.artist + l.weight).join(',');
   const [tips, setTips] = useState<Tip[] | null>(null);
   const tipsRef = useRef<Tip[] | null>(null);
@@ -200,8 +202,11 @@ function TipList({ tips, empty }: { tips: Tip[]; empty: string | null }) {
     setAdded((s) => new Map(s).set(key(t.artist, t.title), id));
   };
 
+  const blocked = data.settings?.blockedTipArtists ?? [];
+  const blockedSet = new Set(blocked.map(normalize));
   const list = tips
     .filter((t) => !dismissed.has(key(t.artist, t.title)))
+    .filter((t) => !blockedSet.has(normalize(t.artist)))
     .filter((t) => !owned.has(key(t.artist, t.title)) || added.has(key(t.artist, t.title)))
     .slice(0, SHOW);
   // Båda knapparna döljer tipset för alltid. Inget läggs i samlingen; den skivan fotar du själv.
@@ -210,6 +215,12 @@ function TipList({ tips, empty }: { tips: Tip[]; empty: string | null }) {
     setPicked(null);
     setNote(have ? `${t.title} visas inte igen. Fota den när du vill lägga in den i samlingen.` : `${t.title} är borttagen och visas inte igen.`);
   };
+  const blockArtist = (t: Tip) => {
+    dispatch({ type: 'updateSettings', patch: { blockedTipArtists: [...blocked.filter((a) => normalize(a) !== normalize(t.artist)), t.artist] } });
+    setPicked(null);
+    setNote(`Du får inga fler tips från ${t.artist}. Du kan ändra dig längst ner under Tips.`);
+  };
+  const unblock = (a: string) => dispatch({ type: 'updateSettings', patch: { blockedTipArtists: blocked.filter((x) => x !== a) } });
   const sel = list.find((t) => key(t.artist, t.title) === picked) ?? null;
 
   return (
@@ -241,6 +252,9 @@ function TipList({ tips, empty }: { tips: Tip[]; empty: string | null }) {
             </button>
             <button type="button" className="btn btn-dark btn-sm" onClick={() => dismiss(sel, false)}>
               ✕ Inte intresserad
+            </button>
+            <button type="button" className="btn btn-dark btn-sm btn-wrap" onClick={() => blockArtist(sel)}>
+              🚫 Inga fler tips från {sel.artist}
             </button>
           </div>
           {picked && added.has(picked) && (() => {
@@ -288,6 +302,17 @@ function TipList({ tips, empty }: { tips: Tip[]; empty: string | null }) {
           );
         })}
       </ul>
+      {blocked.length > 0 && (
+        <div className="blocked-artists">
+          <span className="muted small">Inga tips från:</span>
+          {blocked.map((a) => (
+            <button key={a} type="button" className="chip" onClick={() => unblock(a)} aria-label={`Visa tips från ${a} igen`}>
+              {a} ✕
+            </button>
+          ))}
+          <span className="muted small">Tryck på en artist för att få tips från den igen.</span>
+        </div>
+      )}
     </>
   );
 }

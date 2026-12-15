@@ -1,0 +1,27 @@
+name: Håll molnet vaket
+
+# Supabase gratisplan pausar projektet efter en vecka utan trafik.
+# Den här körningen gör en liten läsning mot databasen varje dag så att
+# säkerhetskopior och delade butiksbesök alltid fungerar. Gratis på GitHub.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Läs från databasen
+        run: |
+          code=$(curl -s -o /tmp/svar.txt -w '%{http_code}' --retry 3 --retry-delay 20 \
+            "https://hcknbiqjnguffnfmsbcn.supabase.co/rest/v1/shop_visits?select=shop_id&limit=1" \
+            -H "apikey: sb_publishable_b_Ffq-UOjYp1DQe5iNRC-A__JP1iVV1")
+          echo "Svar: $code"; head -c 300 /tmp/svar.txt; echo
+          if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
+            echo "Molnet svarade inte. Det kan vara pausat och behöva väckas i Supabase."; exit 1
+          fi
