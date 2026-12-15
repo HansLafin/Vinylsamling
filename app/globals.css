@@ -69,7 +69,7 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   position: absolute; top: 0; left: 0; right: 0; z-index: 3; height: var(--head-h);
   padding: 0; display: flex; align-items: center; gap: 8px;
   font-weight: 700; font-size: 17px; letter-spacing: .2px;
-  background: rgb(var(--bg-rgb) / 0.949); backdrop-filter: blur(12px);
+  background: var(--bg);
   pointer-events: none;
 }
 .logo svg { width: 22px; height: 22px; color: var(--green); display: block; animation: spin 4s linear infinite; filter: drop-shadow(0 0 6px rgb(var(--acc-rgb) / 0.6667)); }
@@ -86,7 +86,8 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   position: absolute; left: 0; right: 0; top: var(--head-h); z-index: 4;
   height: var(--tabbar-h); padding: 4px max(8px, env(safe-area-inset-left)) 6px;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
-  background: rgb(var(--bg-rgb) / 0.949); border-bottom: 1px solid var(--line); backdrop-filter: blur(12px);
+  /* Helt täckande bakgrund utan suddfilter, så att knapparna alltid är knivskarpa. */
+  background: var(--bg); border-bottom: 1px solid var(--line);
 }
 .tabbtn { border: 0; background: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .25s, color .25s; }
 .tabbtn svg { width: 20px; height: 20px; color: var(--green); opacity: .8; }
@@ -632,12 +633,8 @@ html:not([data-theme="klassisk"]) .btn-green { box-shadow: inset 0 1px 0 #ffffff
 
 /* ---------- Glaseffekt (väljs i Min profil: Av, Mild eller Stark). Mild är förval. ----------
    Menyerna överst blir halvgenomskinliga och suddar ut omslagen som scrollar in bakom dem. */
-html:not([data-glass="av"]):not([data-glass="stark"]) :is(.app-head, .tabbar) { background: rgb(var(--bg-rgb) / 0.45); backdrop-filter: blur(22px) saturate(1.7); -webkit-backdrop-filter: blur(22px) saturate(1.7); }
-html:not([data-glass="av"]):not([data-glass="stark"]) .tabbar { border-bottom-color: #ffffff1f; }
 html:not([data-glass="av"]):not([data-glass="stark"]) .coll-head { background: rgb(var(--bg-rgb) / calc(var(--tb) * 0.45)); backdrop-filter: blur(calc(var(--tb) * 22px)) saturate(1.7); -webkit-backdrop-filter: blur(calc(var(--tb) * 22px)) saturate(1.7); border-bottom: 1px solid rgb(255 255 255 / calc(var(--tb) * .12)); }
 html:not([data-glass="av"]):not([data-glass="stark"]) .grp-h.stuck { background: rgb(var(--bg-rgb) / 0.45); backdrop-filter: blur(22px) saturate(1.7); -webkit-backdrop-filter: blur(22px) saturate(1.7); box-shadow: none; }
-html[data-glass="stark"] :is(.app-head, .tabbar) { background: rgb(var(--bg-rgb) / 0.18); backdrop-filter: blur(14px) saturate(1.7); -webkit-backdrop-filter: blur(14px) saturate(1.7); }
-html[data-glass="stark"] .tabbar { border-bottom-color: #ffffff1f; }
 html[data-glass="stark"] .coll-head { background: rgb(var(--bg-rgb) / calc(var(--tb) * 0.18)); backdrop-filter: blur(calc(var(--tb) * 14px)) saturate(1.7); -webkit-backdrop-filter: blur(calc(var(--tb) * 14px)) saturate(1.7); border-bottom: 1px solid rgb(255 255 255 / calc(var(--tb) * .12)); }
 html[data-glass="stark"] .grp-h.stuck { background: rgb(var(--bg-rgb) / 0.18); backdrop-filter: blur(14px) saturate(1.7); -webkit-backdrop-filter: blur(14px) saturate(1.7); box-shadow: none; }
 html:not([data-glass="av"]):not([data-glass="stark"]) .grp-h.stuck::before, html[data-glass="stark"] .grp-h.stuck::before { display: none; }
