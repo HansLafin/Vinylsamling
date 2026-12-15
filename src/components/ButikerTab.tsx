@@ -308,6 +308,9 @@ export function ButikerTab({ active }: { active: boolean }) {
                       Jag har besökt butiken
                     </button>
                   )}
+                  <span className="rating-label">
+                    Mitt betyg: {v?.rating ? <strong>{v.rating} av 5</strong> : <span className="muted">inget än, tryck på en stjärna</span>}
+                  </span>
                   <span className="stars" role="group" aria-label="Mitt betyg">
                     {[1, 2, 3, 4, 5].map((n) => (
                       <button

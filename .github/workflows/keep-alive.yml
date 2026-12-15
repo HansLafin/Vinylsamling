@@ -18,10 +18,10 @@ jobs:
     steps:
       - name: Läs från databasen
         run: |
-          code=$(curl -s -o /tmp/svar.txt -w '%{http_code}' --retry 3 --retry-delay 20 \
-            "https://hcknbiqjnguffnfmsbcn.supabase.co/rest/v1/shop_visits?select=shop_id&limit=1" \
-            -H "apikey: sb_publishable_b_Ffq-UOjYp1DQe5iNRC-A__JP1iVV1")
+          code=$(curl -s -o /tmp/svar.txt -w '%{http_code}' --retry 3 --retry-delay 20 -X POST \
+            "https://hcknbiqjnguffnfmsbcn.supabase.co/rest/v1/rpc/keep_alive" \
+            -H "apikey: sb_publishable_b_Ffq-UOjYp1DQe5iNRC-A__JP1iVV1" -H "Content-Type: application/json" -d '{}')
           echo "Svar: $code"; head -c 300 /tmp/svar.txt; echo
-          if [ "$code" = "000" ] || [ "$code" -ge 500 ]; then
+          if [ "$code" != "200" ]; then
             echo "Molnet svarade inte. Det kan vara pausat och behöva väckas i Supabase."; exit 1
           fi

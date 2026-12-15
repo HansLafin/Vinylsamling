@@ -705,7 +705,9 @@ html[data-theme="is"] {
 .visit-done { color: #f5c542; font-weight: 600; }
 .visit-tag { color: #f5c542; }
 .stars { display: flex; gap: 2px; }
-.star { border: 0; background: none; padding: 2px 4px; font-size: 26px; line-height: 1; color: var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.star { border: 0; background: none; padding: 4px 5px; font-size: 32px; line-height: 1; color: color-mix(in srgb, var(--muted) 70%, transparent); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rating-label { font-size: 14px; margin-top: 4px; }
+.rating-label strong { color: #f5c542; }
 .star.on { color: #f5c542; }
 .pin.pin-friend span { background: #4aa3ff; }
 .dot.friend { background: #4aa3ff !important; }
