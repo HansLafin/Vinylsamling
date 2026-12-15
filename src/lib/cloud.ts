@@ -222,7 +222,12 @@ export async function requestReset(email: string, f: Fetch = fetch): Promise<voi
     throw new CloudError(NET);
   }
   if (r.status === 429) throw new CloudError('Det har skickats för många mejl. Vänta en timme och försök igen.');
-  if (!r.ok) throw new CloudError(NET);
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    if (String(j.error_code || j.code || '') === 'email_address_not_authorized')
+      throw new CloudError('Appen kan tyvärr inte skicka mejl till den adressen än. Be den som bjöd in dig om hjälp med ett nytt lösenord.');
+    throw new CloudError(NET);
+  }
 }
 
 export interface RecoveryLink {
@@ -278,4 +283,74 @@ export async function setNewPassword(link: RecoveryLink, password: string, f: Fe
   };
   if (s.userId && s.refreshToken) saveSession({ ...(loadSession() ?? {}), ...s });
   return s;
+}
+
+// ---- Vänner: Hans skapar en vänkod, vännen skapar sitt konto med koden. Inga mejl behövs.
+
+/** Hur många vänkoder som finns kvar (max 5 vänner). null = du är inte den som bjuder in. */
+export async function inviteSlotsLeft(f: Fetch = fetch): Promise<number | null> {
+  const r = await rest(f, 'rpc/invite_slots_left', { method: 'POST', body: '{}' });
+  const j = await r.json().catch(() => null);
+  return typeof j === 'number' ? j : null;
+}
+
+/** Skapar en ny vänkod som gäller i 7 dagar och kan användas en gång. */
+export async function createInvite(f: Fetch = fetch): Promise<{ code: string; validUntil: string }> {
+  const s = await token(f);
+  let r: Response;
+  try {
+    r = await f(`${CLOUD_URL}/rest/v1/rpc/create_invite`, {
+      method: 'POST',
+      headers: { apikey: PUBLIC_KEY, Authorization: `Bearer ${s.accessToken}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+  } catch {
+    throw new CloudError(NET);
+  }
+  const j = await r.json().catch(() => null);
+  if (r.status === 401) {
+    saveSession(null);
+    throw new CloudError('Du är utloggad från säkerhetskopian. Logga in igen.', true);
+  }
+  if (!r.ok) {
+    const m = String(j?.message ?? '');
+    if (/Max 5/.test(m)) throw new CloudError('Du har redan 5 vänner eller vänkoder som inte är använda. Fler går inte att bjuda in.');
+    if (/administratören/.test(m)) throw new CloudError('Bara den som äger appen kan skapa vänkoder.');
+    throw new CloudError(NET);
+  }
+  const row = Array.isArray(j) ? j[0] : j;
+  if (!row?.code) throw new CloudError(NET);
+  return { code: String(row.code), validUntil: String(row.valid_until ?? '') };
+}
+
+/** Vännen skapar sitt konto med vänkoden och loggar sedan in direkt. */
+export async function acceptInvite(code: string, name: string, email: string, password: string, f: Fetch = fetch): Promise<CloudSession> {
+  let r: Response;
+  try {
+    r = await f(`${CLOUD_URL}/functions/v1/accept-invite`, {
+      method: 'POST',
+      headers: { apikey: PUBLIC_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code.trim(), name: name.trim(), email: email.trim(), password }),
+    });
+  } catch {
+    throw new CloudError(NET);
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 400 || r.status === 409) throw new CloudError(typeof j.error === 'string' ? `${j.error}.` : 'Vänkoden fungerade inte.');
+    if (r.status === 429) throw new CloudError('För många försök. Vänta en stund och försök igen.');
+    throw new CloudError(NET);
+  }
+  return signIn(email, password, f);
+}
+
+/** Texten som skickas till vännen tillsammans med koden. */
+export function inviteText(code: string): string {
+  return `Hej! Här är din vänkod till MyVinylWorld: ${code}
+
+1. Öppna ${APP_URL} i Safari och lägg till appen på hemskärmen (Dela, Lägg till på hemskärmen).
+2. Öppna appen från hemskärmen och gå till Min profil.
+3. Under Automatisk säkerhetskopia trycker du Skapa konto med vänkod och skriver in koden, ditt namn, din e-post och ett lösenord.
+
+Koden gäller i 7 dagar och kan bara användas en gång.`;
 }

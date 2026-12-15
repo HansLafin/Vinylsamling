@@ -89,9 +89,9 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   /* Helt täckande bakgrund utan suddfilter, så att knapparna alltid är knivskarpa. */
   background: var(--bg); border-bottom: 1px solid var(--line);
 }
-.tabbtn { border: 0; background: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .25s, color .25s; }
-.tabbtn svg { width: 20px; height: 20px; color: var(--green); opacity: .8; }
-.tabbtn.on { background: var(--btn-fill); color: var(--green-ink); box-shadow: 0 0 14px rgb(var(--acc-rgb) / 0.3333); }
+.tabbtn { border: 0; background: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: color-mix(in srgb, var(--muted) 45%, #fff); font-size: 11px; font-weight: 600; -webkit-font-smoothing: antialiased; cursor: pointer; white-space: nowrap; transition: background .25s, color .25s; }
+.tabbtn svg { width: 20px; height: 20px; color: var(--green); }
+.tabbtn.on { background: var(--green); color: var(--green-ink); }
 .tabbtn.on svg { opacity: 1; color: var(--green-ink); animation: bounce .45s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes bounce { 40% { transform: translateY(-3px) scale(1.12); } }
 
@@ -690,3 +690,8 @@ html[data-theme="is"] {
 .guide-video-cap { font-size: 13px; }
 .tab-title .info { vertical-align: 3px; margin-left: 4px; }
 .info-pop .guide-video video { max-width: 200px; }
+
+/* Bjud in en vän */
+.invite-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.invite-box h3 { font-size: 15px; margin: 0; }
+.invite-code { font: 600 16px ui-monospace, Menlo, monospace; letter-spacing: .5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; word-break: break-all; user-select: all; -webkit-user-select: all; text-align: center; }
