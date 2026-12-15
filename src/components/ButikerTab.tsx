@@ -7,6 +7,8 @@ import { PREVIEW } from '@/lib/store';
 import { fetchShops, km, SWEDEN, townPos, type Shop } from '@/lib/shops';
 import { fetchShopEdits, humanHours, mergeShops, type ShopEdit } from '@/lib/shopEdits';
 import { ShopForm } from './ShopForm';
+import { pushVisit, syncVisits, type FriendVisit } from '@/lib/shopVisits';
+import type { ShopVisit } from '@/lib/types';
 /** Kartans startläge: från Skåne upp till Västerbotten. */
 const START_BOUNDS: [[number, number], [number, number]] = [[55.35, 11.2], [64.3, 20.4]];
 import { CloseButton, Info, scrollInView } from './ui';
@@ -28,7 +30,16 @@ function loadCached(): { shops: Shop[]; fetchedAt: string } | null {
 }
 
 export function ButikerTab({ active }: { active: boolean }) {
-  const { me } = useStore();
+  const { me, data, dispatch } = useStore();
+  const visits = data.shopVisits ?? {};
+  const [friends, setFriends] = useState<Record<string, FriendVisit[]>>({});
+  const setVisit = (id: string, patch: { visitedAt?: string | null; rating?: number | null }) => {
+    dispatch({ type: 'setShopVisit', id, patch });
+    const next: ShopVisit = { ...(visits[id] ?? {}) };
+    if (patch.visitedAt !== undefined) next.visitedAt = patch.visitedAt ?? undefined;
+    if (patch.rating !== undefined) next.rating = patch.rating ?? undefined;
+    pushVisit(id, next).catch(() => {});
+  };
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<LMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
@@ -142,7 +153,7 @@ export function ButikerTab({ active }: { active: boolean }) {
       markers.current.forEach((mk) => mk.remove());
       markers.current.clear();
       for (const s of shops) {
-        const icon = L.divIcon({ className: 'pin' + (s.vinyl ? ' pin-vinyl' : ''), html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 16] });
+        const icon = L.divIcon({ className: 'pin' + (s.vinyl ? ' pin-vinyl' : '') + (visitsRef.current[s.id] ? ' pin-visited' : friendsRef.current[s.id]?.length ? ' pin-friend' : ''), html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 16] });
         const mk = L.marker([s.lat, s.lon], { icon, title: s.name, keyboard: true }).addTo(m);
         mk.on('click', () => setSel(s));
         markers.current.set(s.id, mk);
@@ -160,6 +171,26 @@ export function ButikerTab({ active }: { active: boolean }) {
       alive = false;
     };
   }, [all, mapReady]);
+
+  // Byt färg på nålen direkt när du markerar en butik som besökt.
+  const visitsRef = useRef(visits);
+  visitsRef.current = visits;
+  const friendsRef = useRef(friends);
+  friendsRef.current = friends;
+  useEffect(() => {
+    markers.current.forEach((mk, id) => {
+      const el = mk.getElement();
+      if (!el) return;
+      el.classList.toggle('pin-visited', !!visits[id]);
+      el.classList.toggle('pin-friend', !visits[id] && !!friends[id]?.length);
+    });
+  }, [visits, friends, all, mapReady]);
+
+  // Vännernas besök (och dina egna speglas upp) när du öppnar Butiker och är inloggad.
+  useEffect(() => {
+    if (!active || PREVIEW) return;
+    syncVisits(visitsRef.current).then((r) => r && setFriends(r), () => {});
+  }, [active]);
 
   const near = useMemo(
     () =>
@@ -232,7 +263,16 @@ export function ButikerTab({ active }: { active: boolean }) {
           </button>
         </div>
       )}
-      {all && all.length > 0 && <p className="muted small">{all.length} butiker i Sverige. De närmaste står under kartan.</p>}
+      {all && all.length > 0 && (
+        <p className="muted small">
+          {all.length} butiker i Sverige. De närmaste står under kartan.
+          {(() => {
+            const n = all.filter((x) => visits[x.id]).length;
+            const fr = all.filter((x) => !visits[x.id] && friends[x.id]?.length).length;
+            return (n ? ` Du har besökt ${n}, de är guldfärgade på kartan.` : '') + (fr ? ` ${fr} har bara dina vänner besökt, de är blå.` : '');
+          })()}
+        </p>
+      )}
 
       {sel && (
         <section className="card shop-card">
@@ -248,6 +288,49 @@ export function ButikerTab({ active }: { active: boolean }) {
           <div className="erow">
             <span className="flabel">Öppettider</span>
             {sel.hours ? <span className="hours">{humanHours(sel.hours)}</span> : <span className="missing">Öppettider saknas. Ring eller titta på butikens webbplats före besök.</span>}
+          </div>
+          <div className="erow">
+            <span className="flabel">Mitt besök</span>
+            {(() => {
+              const v = visits[sel.id];
+              const id = sel.id;
+              return (
+                <div className="visit">
+                  {v?.visitedAt ? (
+                    <span className="visit-row">
+                      <span className="visit-done">✓ Besökt {new Date(v.visitedAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                      <button type="button" className="textlink inline" onClick={() => setVisit(id, { visitedAt: null, rating: null })}>
+                        Ångra
+                      </button>
+                    </span>
+                  ) : (
+                    <button type="button" className="btn btn-dark btn-sm" onClick={() => setVisit(id, { visitedAt: new Date().toISOString() })}>
+                      Jag har besökt butiken
+                    </button>
+                  )}
+                  <span className="stars" role="group" aria-label="Mitt betyg">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className={'star' + ((v?.rating ?? 0) >= n ? ' on' : '')}
+                        aria-label={`${n} av 5`}
+                        aria-pressed={(v?.rating ?? 0) >= n}
+                        onClick={() => setVisit(id, { rating: v?.rating === n ? null : n, ...(v?.visitedAt ? {} : { visitedAt: new Date().toISOString() }) })}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </span>
+                  {(friends[id] ?? []).map((f) => (
+                    <span key={f.userId} className="friend-visit">
+                      {f.name}: {f.visitedAt ? `besökt ${new Date(f.visitedAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'betyg'}
+                      {f.rating ? ` · ${'★'.repeat(f.rating)}` : ''}
+                    </span>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
           {sel.note && !sel.editId && <p className="missing">{sel.note}</p>}
           <p className="muted small">
@@ -282,11 +365,13 @@ export function ButikerTab({ active }: { active: boolean }) {
             {near.map(({ s, d }) => (
               <li key={s.id} className="srow">
                 <button type="button" className="srow-main" onClick={() => show(s)}>
-                  <span className={'dot' + (s.vinyl ? ' on' : '')} aria-hidden />
+                  <span className={'dot' + (s.vinyl ? ' on' : '') + (visits[s.id] ? ' visited' : friends[s.id]?.length ? ' friend' : '')} aria-hidden />
                   <span className="stext">
                     <b>{s.name}</b>
                     <span className="muted small">
                       {d.toFixed(1).replace('.', ',')} km{s.city ? ` · ${s.city}` : ''}
+                      {visits[s.id] && <span className="visit-tag"> · Besökt{visits[s.id].rating ? ` ${'★'.repeat(visits[s.id].rating!)}` : ''}</span>}
+                      {friends[s.id]?.length ? <span className="friend-tag"> · {friends[s.id].map((f) => f.name).join(', ')} har besökt</span> : null}
                     </span>
                   </span>
                 </button>

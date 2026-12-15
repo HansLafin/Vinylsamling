@@ -5,6 +5,7 @@ import { StoreProvider, useStore } from '@/lib/store';
 import { Icon, InfoProvider } from './ui';
 import { TurntableBg } from './Turntable';
 import { applyTheme, readTheme } from '@/lib/theme';
+import { startAutoUpdate } from '@/lib/autoUpdate';
 import { StackProvider, useStack, type View } from './stack';
 import { CollectionTab } from './CollectionTab';
 import { EditRecord, RecordDetail } from './RecordDetail';
@@ -86,6 +87,7 @@ function Shell() {
 
   // Valt färgtema (sätts redan innan sidan ritas, här uppdateras också statusradens färg).
   useEffect(() => applyTheme(readTheme()), []);
+  useEffect(() => startAutoUpdate(), []);
 
   // Animation 6: bakgrunden följer scrollen i den synliga vyn (upp till 280 px).
   useEffect(() => {

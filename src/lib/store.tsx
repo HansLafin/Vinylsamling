@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
-import type { AppData, Condition, EditableField, MyRating, Profile, Release, Settings } from './types';
+import type { AppData, Condition, EditableField, MyRating, Profile, Release, Settings, ShopVisit } from './types';
 import { createTestData } from '@/data/testdata';
 import { normalize } from './match';
 
@@ -23,6 +23,7 @@ export type Action =
   | { type: 'updateSettings'; patch: Partial<Settings> }
   | { type: 'setValue'; releaseId: string; valueSek: number; basis: string; source: string }
   | { type: 'clearValue'; releaseId: string }
+  | { type: 'setShopVisit'; id: string; patch: { visitedAt?: string | null; rating?: number | null } }
   | { type: 'setReleaseInfo'; releaseId: string; patch: Partial<Pick<Release, 'discogsReleaseId' | 'spotifyAlbumId' | 'coverUrl' | 'mbReleaseGroupId' | 'genre'>> };
 
 const ME = 'me';
@@ -120,9 +121,38 @@ export function reducer(s: AppData, a: Action): AppData {
     }
     case 'clearValue':
       return { ...s, valuations: s.valuations.filter((x) => x.releaseId !== a.releaseId) };
+    case 'setShopVisit': {
+      const all = { ...(s.shopVisits ?? {}) };
+      const v: ShopVisit = { ...(all[a.id] ?? {}) };
+      if (a.patch.visitedAt !== undefined) {
+        if (a.patch.visitedAt) v.visitedAt = a.patch.visitedAt;
+        else delete v.visitedAt;
+      }
+      if (a.patch.rating !== undefined) {
+        if (a.patch.rating) v.rating = a.patch.rating;
+        else delete v.rating;
+      }
+      if (v.visitedAt || v.rating) all[a.id] = v;
+      else delete all[a.id];
+      return { ...s, shopVisits: all };
+    }
     case 'setReleaseInfo':
       return { ...s, releases: s.releases.map((r) => (r.id === a.releaseId ? { ...r, ...a.patch } : r)) };
   }
+}
+
+function parseVisits(raw: unknown): Record<string, ShopVisit> {
+  const out: Record<string, ShopVisit> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, x] of Object.entries(raw as Record<string, unknown>)) {
+    if (!x || typeof x !== 'object') continue;
+    const o = x as ShopVisit;
+    const v: ShopVisit = {};
+    if (typeof o.visitedAt === 'string' && !Number.isNaN(Date.parse(o.visitedAt))) v.visitedAt = o.visitedAt;
+    if (Number.isInteger(o.rating) && (o.rating as number) >= 1 && (o.rating as number) <= 5) v.rating = o.rating;
+    if (v.visitedAt || v.rating) out[k] = v;
+  }
+  return out;
 }
 
 /** Läser samlingen från telefonen. Äldre format (version 1) tas med. */
@@ -144,6 +174,7 @@ export function parseData(raw: unknown): AppData | null {
     priceHistory: Array.isArray(d.priceHistory) ? d.priceHistory : [],
     invites: [],
     settings: d.settings && typeof d.settings === 'object' ? d.settings : {},
+    shopVisits: parseVisits(d.shopVisits),
   };
 }
 
