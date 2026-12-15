@@ -122,6 +122,15 @@ export interface AppData {
   priceHistory: PricePoint[];
   invites: Invite[];
   settings?: Settings;
+  /** Egna besök och betyg på butiker, nyckel = butikens id. Bara för dig. */
+  shopVisits?: Record<string, ShopVisit>;
+}
+
+export interface ShopVisit {
+  /** När du markerade butiken som besökt (ISO-datum). */
+  visitedAt?: string;
+  /** Ditt betyg, 1–5. */
+  rating?: number;
 }
 
 /** Egna inställningar, sparade i telefonen. */

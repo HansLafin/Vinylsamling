@@ -695,3 +695,18 @@ html[data-theme="is"] {
 .invite-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .invite-box h3 { font-size: 15px; margin: 0; }
 .invite-code { font: 600 16px ui-monospace, Menlo, monospace; letter-spacing: .5px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; word-break: break-all; user-select: all; -webkit-user-select: all; text-align: center; }
+
+/* Besökta butiker och eget betyg */
+.pin.pin-visited span { background: #f5c542; }
+.dot.visited { background: #f5c542 !important; }
+.visit { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.visit-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.visit-done { color: #f5c542; font-weight: 600; }
+.visit-tag { color: #f5c542; }
+.stars { display: flex; gap: 2px; }
+.star { border: 0; background: none; padding: 2px 4px; font-size: 26px; line-height: 1; color: var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.star.on { color: #f5c542; }
+.pin.pin-friend span { background: #4aa3ff; }
+.dot.friend { background: #4aa3ff !important; }
+.friend-visit, .friend-tag { color: #7dbbff; }
+.friend-visit { font-size: 13px; }
