@@ -111,10 +111,8 @@ function Shell() {
           <div className="app" ref={rootRef}>
             <TurntableBg />
             <ErrorBanner />
-            <header className="app-head">
-              <span className="logo" aria-hidden>{Icon.records}</span>
-              MyVinylWorld
-            </header>
+            {/* Bara en mörk list bakom telefonens statusrad. Rubriken är borttagen för att ge mer plats. */}
+            <header className="app-head" aria-hidden />
             <main className="panes">
               <StackProvider>
                 <Pane active={tab === 'samlingen'}>

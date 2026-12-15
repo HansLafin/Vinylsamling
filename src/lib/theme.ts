@@ -1,5 +1,5 @@
 /** Färgteman. Grön med mjukt tonade knappar är standard. Klassisk grön ser ut exakt som appen gjorde innan teman fanns. Valet sparas i telefonen. */
-export type ThemeId = 'gron' | 'klassisk' | 'bla' | 'lila' | 'rosa' | 'orange' | 'guld';
+export type ThemeId = 'gron' | 'klassisk' | 'bla' | 'lila' | 'rosa' | 'orange' | 'guld' | 'aurora' | 'solnedgang' | 'synthwave' | 'is';
 
 export interface Theme {
   id: ThemeId;
@@ -18,7 +18,32 @@ export const THEMES: Theme[] = [
   { id: 'rosa', name: 'Rosa', color: '#f0508f', bg: '#0c0709' },
   { id: 'orange', name: 'Orange', color: '#ff7a1a', bg: '#0c0806' },
   { id: 'guld', name: 'Guld', color: '#e6b422', bg: '#0b0a06' },
+  { id: 'aurora', name: 'Norrsken', color: '#19d3b4', bg: '#05080b' },
+  { id: 'solnedgang', name: 'Solnedgång', color: '#ff6a3d', bg: '#0c0707' },
+  { id: 'synthwave', name: 'Neon', color: '#ff3fd2', bg: '#09060f' },
+  { id: 'is', name: 'Is', color: '#4fd8ff', bg: '#05080c' },
 ];
+
+/** Glaseffekt på menyerna överst. Mild är förval. */
+export type GlassId = 'av' | 'mild' | 'stark';
+export const GLASS_KEY = 'myvinylworld.glass.v1';
+
+export function readGlass(): GlassId {
+  try {
+    const v = localStorage.getItem(GLASS_KEY);
+    if (v === 'av' || v === 'stark') return v;
+  } catch {}
+  return 'mild';
+}
+
+export function saveGlass(id: GlassId) {
+  try {
+    if (id === 'mild') localStorage.removeItem(GLASS_KEY);
+    else localStorage.setItem(GLASS_KEY, id);
+  } catch {}
+  if (id === 'mild') document.documentElement.removeAttribute('data-glass');
+  else document.documentElement.setAttribute('data-glass', id);
+}
 
 export const THEME_KEY = 'myvinylworld.theme.v1';
 
@@ -47,4 +72,4 @@ export function saveTheme(id: ThemeId) {
 }
 
 /** Körs före första bilden, så att appen inte blinkar grön när ett annat tema är valt. */
-export const THEME_BOOT = `try{var t=localStorage.getItem('${THEME_KEY}');var ok=${JSON.stringify(['klassisk', 'bla', 'lila', 'rosa', 'orange', 'guld'])};if(t&&ok.indexOf(t)>=0)document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+export const THEME_BOOT = `try{var t=localStorage.getItem('${THEME_KEY}');var ok=${JSON.stringify(['klassisk', 'bla', 'lila', 'rosa', 'orange', 'guld', 'aurora', 'solnedgang', 'synthwave', 'is'])};if(t&&ok.indexOf(t)>=0)document.documentElement.setAttribute('data-theme',t);var g=localStorage.getItem('${GLASS_KEY}');if(g==='av'||g==='stark')document.documentElement.setAttribute('data-glass',g)}catch(e){}`;
