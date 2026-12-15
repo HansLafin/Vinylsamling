@@ -1,6 +1,8 @@
 // Uppdaterar butikslistan (public/shops-extra.json) från skivkartan.se en gång i månaden.
 // Körs gratis av GitHub Actions (.github/workflows/update-shops.yml). Ingen nyckel behövs.
 // Butiker från andra källor (id som inte börjar med web/sk-) lämnas orörda.
+// En butik tas bara bort när skivkartan själv visar att den är stängd (isActive false).
+// Saknas den bara i listan behålls den, med en anteckning om att den inte är bekräftad.
 // Om hämtningen misslyckas, blockeras eller ger misstänkt få butiker ändras ingenting.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -67,9 +69,22 @@ const km = (a, b) => {
   return Math.sqrt(x * x + y * y) * 6371;
 };
 
-export function merge(current, fresh) {
+export const UNCONFIRMED = 'Uppgiften är äldre och har inte bekräftats på länge. Butiken kan ha stängt.';
+
+/** id (web/sk-N) för butiker som skivkartan själv visar som stängda, eller som togs bort för hand. */
+export function closedIds(list) {
+  return new Set(list.filter((x) => x && (x.isActive === false || EXCLUDE.has(Number(x.id)))).map((x) => `web/sk-${x.id}`));
+}
+
+export function merge(current, fresh, closed = new Set(), listed = null) {
   const old = new Map(current.map((s) => [s.id, s]));
+  const freshIds = new Set(fresh.map((s) => s.id));
   const keep = current.filter((s) => !String(s.id).startsWith('web/sk-'));
+  // Finns inte längre hos skivkartan men är inte markerad som stängd: behåll och märk som ej bekräftad.
+  const missing = current
+    .filter((s) => String(s.id).startsWith('web/sk-') && !freshIds.has(s.id) && !closed.has(s.id))
+    // Står den kvar i skivkartans lista (men med t.ex. trasig plats) behålls den som den var.
+    .map((s) => (listed && listed.has(s.id) ? s : { ...s, note: s.note || UNCONFIRMED }));
   const sk = fresh.map((s) => {
     const o = old.get(s.id);
     if (!o) return s;
@@ -82,10 +97,10 @@ export function merge(current, fresh) {
       website: o.website && (!s.website || (social(s.website) && !social(o.website))) ? o.website : s.website,
       phone: s.phone ?? o.phone ?? null,
       hours: s.hours ?? o.hours ?? null,
-      ...(o.note ? { note: o.note } : {}),
+      ...(o.note && o.note !== UNCONFIRMED ? { note: o.note } : {}),
     };
   });
-  return [...sk, ...keep];
+  return [...sk, ...missing, ...keep];
 }
 
 async function main() {
@@ -107,9 +122,10 @@ async function main() {
     console.log(`Bara ${fresh.length} butiker (förut ${before}). Ser fel ut, ingen ändring.`);
     return;
   }
-  const next = merge(current, fresh);
+  const next = merge(current, fresh, closedIds(list), new Set(list.filter((x) => x && x.id != null).map((x) => `web/sk-${x.id}`)));
   writeFileSync(FILE, JSON.stringify(next));
-  console.log(`Klar: ${fresh.length} från skivkartan, ${next.length} totalt (förut ${current.length}).`);
+  const kept = next.filter((s) => String(s.id).startsWith('web/sk-') && !fresh.some((f) => f.id === s.id)).length;
+  console.log(`Klar: ${fresh.length} från skivkartan, ${kept} saknas där men behålls som ej bekräftade, ${next.length} totalt (förut ${current.length}).`);
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) main().catch((e) => {
