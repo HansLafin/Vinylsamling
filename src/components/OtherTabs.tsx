@@ -299,7 +299,7 @@ export function FotaTab() {
     <div className="page fota">
       <div className="sheet-head">
         <h1 className="tab-title">
-          Fota skiva <Info label="Film: så fotar du en skiva" text={<GuideVideo name="fota-skiva" caption="Film med röst och musik, drygt 2 minuter. Slå på ljudet på telefonen." />} />
+          Fota skiva <Info label="Film: så fotar du en skiva" text={<GuideVideo name="fota-skiva" caption="Kort film med musik, drygt 1 minut. Slå på ljudet på telefonen." />} />
         </h1>
         {started && (
           <button type="button" className="btn btn-dark btn-sm" onClick={reset}>
