@@ -54,6 +54,8 @@ export function shopLinks(artist: string, title: string) {
   ];
 }
 
+const kr = (p: { value: number; currency: string }) => `${Math.round(p.value)} ${p.currency === 'SEK' ? 'kr' : p.currency}`;
+
 /** Var finns skivan, och till vilket pris? Bara Discogs-priset hämtas automatiskt (med din nyckel). */
 function PriceBox({ artist, title, token }: { artist: string; title: string; token?: string | null }) {
   const [p, setP] = useState<AlbumPrice | 'loading' | 'error' | null>(null);
@@ -71,10 +73,10 @@ function PriceBox({ artist, title, token }: { artist: string; title: string; tok
     <div className="pricebox">
       <p className="pricebox-head">
         <b>Köp den</b>{' '}
-        <Info text="Bara Discogs-priset hämtas automatiskt, med din egen Discogs-nyckel. Det är lägsta priset bland de vanligaste vinylutgåvorna just nu, plus frakt. Tradera, Blocket och eBay har ingen öppen tjänst för appen, så de knapparna öppnar deras egen sökning på skivan." />
+        <Info text="Bara Discogs-priset hämtas automatiskt, med din egen Discogs-nyckel. Alla utgåvor visar lägsta priset bland de vanligaste vinylutgåvorna just nu, begagnade och nya, plus frakt. Nyaste pressningen visar lägsta priset för den senaste vinylutgåvan. Där säljs ofta nya, oöppnade ex, så det ger en bra bild av vad en nypressad LP kostar. Det är Discogs-säljarnas pris, inte butikernas. Tradera, Blocket och eBay har ingen öppen tjänst för appen, så de knapparna öppnar deras egen sökning på skivan." />
       </p>
       <div className="price-line">
-        <span>Discogs</span>
+        <span>Discogs, alla utgåvor</span>
         <span className="vprice">
           {!token
             ? 'Lägg in Discogs-nyckeln under Min profil för pris'
@@ -83,10 +85,18 @@ function PriceBox({ artist, title, token }: { artist: string; title: string; tok
               : p === 'error' || !p
                 ? 'Pris kunde inte hämtas'
                 : p.lowest
-                  ? `Från ${Math.round(p.lowest.value)} ${p.lowest.currency === 'SEK' ? 'kr' : p.lowest.currency} · ${p.forSale} till salu`
+                  ? `Från ${kr(p.lowest)} · ${p.forSale} till salu`
                   : 'Ingen till salu just nu'}
         </span>
       </div>
+      {token && p && typeof p === 'object' && p.newest && (
+        <div className="price-line">
+          <span>Nyaste pressningen ({p.newest.year})</span>
+          <a className="vprice" href={p.newest.url} target="_blank" rel="noreferrer">
+            {p.newest.lowest && p.newest.forSale ? `Från ${kr(p.newest.lowest)} · ${p.newest.forSale} till salu ↗` : 'Ingen till salu just nu ↗'}
+          </a>
+        </div>
+      )}
       <div className="shop-btns">
         {links.map((l) => (
           <a key={l.label} className="btn btn-dark btn-sm" href={l.href} target="_blank" rel="noreferrer">
