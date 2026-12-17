@@ -2,7 +2,7 @@
 import { SokTab } from './SokTab';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StoreProvider, useStore } from '@/lib/store';
-import { Icon, InfoProvider } from './ui';
+import { Icon, InfoProvider, revealField } from './ui';
 import { TurntableBg } from './Turntable';
 import { applyTheme, readTheme } from '@/lib/theme';
 import { startAutoUpdate } from '@/lib/autoUpdate';
@@ -82,6 +82,46 @@ function Shell() {
       document.removeEventListener('scroll', back, true);
       window.removeEventListener('focusout', back);
       vv?.removeEventListener('resize', back);
+    };
+  }, []);
+
+  // Tangentbordet på iPhone lägger sig över sidan utan att göra den mindre. Vi mäter hur högt det är
+  // (--kb), krymper appen och rutorna så att de slutar ovanför det, och scrollar fram fältet man skriver i.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    const isField = (el: Element | null): el is HTMLElement =>
+      !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color)$/i.test((el as HTMLInputElement).type)) || (el as HTMLElement).isContentEditable);
+    const reveal = () => {
+      const el = document.activeElement;
+      if (isField(el)) revealField(el);
+    };
+    let timers: number[] = [];
+    const later = () => {
+      timers.forEach(clearTimeout);
+      // Tangentbordet glider upp under ungefär en tredjedels sekund, så vi kollar några gånger.
+      timers = [60, 260, 520].map((ms) => window.setTimeout(reveal, ms));
+    };
+    const measure = () => {
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      // Små skillnader (t.ex. adressfältet i Safari) räknas inte som tangentbord.
+      root.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
+      root.classList.toggle('kb-open', kb > 80);
+      if (kb > 80) later();
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      if (isField(e.target as Element)) later();
+    };
+    measure();
+    vv.addEventListener('resize', measure);
+    vv.addEventListener('scroll', measure);
+    document.addEventListener('focusin', onFocusIn);
+    return () => {
+      timers.forEach(clearTimeout);
+      vv.removeEventListener('resize', measure);
+      vv.removeEventListener('scroll', measure);
+      document.removeEventListener('focusin', onFocusIn);
     };
   }, []);
 

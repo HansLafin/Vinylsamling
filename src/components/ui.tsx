@@ -185,6 +185,44 @@ export function scrollInView(el: Element | null | undefined, block: 'start' | 'c
   layer.scrollTo({ top: Math.max(0, off), behavior: smooth ? 'smooth' : 'auto' });
 }
 
+/** Se till att ett textfält syns ovanför tangentbordet. Scrollar bara de rutor och vyer som
+ *  fältet ligger i (inte hela sidan, så menyn stannar kvar). Tar med en liten knapp under fältet
+ *  (t.ex. "Spara anteckningen") om den får plats. */
+export function revealField(el: HTMLElement) {
+  const vv = window.visualViewport;
+  const visTop = vv ? vv.offsetTop : 0;
+  const visBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  const margin = 12;
+  const r = el.getBoundingClientRect();
+  let top = r.top;
+  let bottom = r.bottom;
+  const parent = el.parentElement;
+  if (parent) {
+    const pr = parent.getBoundingClientRect();
+    if (pr.height < 220 && pr.height > r.height) {
+      top = Math.min(top, pr.top);
+      bottom = Math.max(bottom, pr.bottom);
+    }
+  }
+  for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+    const cs = getComputedStyle(box);
+    if (!/(auto|scroll)/.test(cs.overflowY) || box.scrollHeight <= box.clientHeight + 1) continue;
+    const br = box.getBoundingClientRect();
+    const viewTop = Math.max(br.top, visTop) + margin;
+    const viewBottom = Math.min(br.bottom, visBottom) - margin;
+    let dy = 0;
+    if (bottom > viewBottom) dy = bottom - viewBottom;
+    // Fältets överkant ska aldrig hamna ovanför det synliga, även om fältet är högt.
+    if (top - dy < viewTop) dy = top - viewTop;
+    if (Math.abs(dy) < 2) continue;
+    const before = box.scrollTop;
+    box.scrollTop = before + dy;
+    const moved = box.scrollTop - before;
+    top -= moved;
+    bottom -= moved;
+  }
+}
+
 /** Ett kort som är hopfällt från början. Tryck på rubriken för att fälla ut det. */
 export function Fold({ title, info, children, className = '' }: { title: ReactNode; info?: ReactNode; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
