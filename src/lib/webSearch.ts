@@ -205,6 +205,22 @@ export interface AlbumPrice {
   checked: number; // hur många utgåvor vi tittat på
   url: string;
   at: number;
+  /** Den nyaste vinylpressningen på Discogs och dess lägsta pris just nu. Där säljs ofta nya, oöppnade ex. */
+  newest: { id: number; year: number; url: string; lowest: { value: number; currency: string } | null; forSale: number } | null;
+}
+
+type PriceHit = { id: number; year?: string; format?: string[] };
+
+/** Nyaste riktiga pressningen bland träffarna: inte provpress, promo eller inofficiella utgåvor. */
+export function pickNewest(results: PriceHit[]): { id: number; year: number } | null {
+  let best: { id: number; year: number } | null = null;
+  for (const x of results) {
+    const y = Number(x.year);
+    if (!y || y < 1900) continue;
+    if ((x.format ?? []).some((f) => /test pressing|promo|unofficial/i.test(f))) continue;
+    if (!best || y > best.year) best = { id: x.id, year: y };
+  }
+  return best;
 }
 const priceMem = new Map<string, AlbumPrice>();
 
@@ -213,13 +229,17 @@ export async function albumPrice(f: Fetch, token: string, artist: string, title:
   const k = normalize(artist) + '|' + normalize(title);
   const hit = priceMem.get(k);
   if (hit && Date.now() - hit.at < 30 * 60e3) return hit;
-  const d = await dget<{ results?: { id: number }[] }>(
+  const d = await dget<{ results?: PriceHit[] }>(
     f,
-    `/database/search?type=release&format=Vinyl&per_page=8&artist=${encodeURIComponent(artist)}&release_title=${encodeURIComponent(cleanTitle(title))}`,
+    `/database/search?type=release&format=Vinyl&per_page=50&artist=${encodeURIComponent(artist)}&release_title=${encodeURIComponent(cleanTitle(title))}`,
     token,
   );
-  const ids = (d.results ?? []).map((x) => x.id).slice(0, 5);
+  const results = d.results ?? [];
+  const pick = pickNewest(results);
+  // Nyaste pressningen först, sedan de vanligaste utgåvorna (Discogs ordning).
+  const ids = [...new Set([...(pick ? [pick.id] : []), ...results.slice(0, 5).map((x) => x.id)])].slice(0, 6);
   let lowest: AlbumPrice['lowest'] = null;
+  let newest: AlbumPrice['newest'] = null;
   let forSale = 0;
   let checked = 0;
   for (const id of ids) {
@@ -229,11 +249,12 @@ export async function albumPrice(f: Fetch, token: string, artist: string, title:
       checked++;
       forSale += s.num_for_sale ?? 0;
       if (s.lowest_price && (!lowest || s.lowest_price.value < lowest.value)) lowest = s.lowest_price;
+      if (pick && id === pick.id) newest = { id, year: pick.year, url: `https://www.discogs.com/sell/release/${id}`, lowest: s.lowest_price ?? null, forSale: s.num_for_sale ?? 0 };
     } catch (e) {
       if (e instanceof DiscogsError && (e.kind === 'busy' || e.kind === 'auth')) break;
     }
   }
-  const out = { lowest, forSale, checked, url: `https://www.discogs.com/search/?q=${encodeURIComponent(`${artist} ${cleanTitle(title)}`)}&type=release&format_exact=Vinyl`, at: Date.now() };
+  const out = { lowest, forSale, checked, newest, url: `https://www.discogs.com/search/?q=${encodeURIComponent(`${artist} ${cleanTitle(title)}`)}&type=release&format_exact=Vinyl`, at: Date.now() };
   priceMem.set(k, out);
   return out;
 }
