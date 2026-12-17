@@ -42,7 +42,11 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .small { font-size: 13px; }
 
 /* ---------- Ramverk ---------- */
-.app { position: fixed; inset: 0; overflow: hidden; }
+.app { position: fixed; inset: 0; bottom: var(--kb, 0px); overflow: hidden; }
+/* När tangentbordet är uppe (--kb mäts i App.tsx) slutar rutorna ovanför det i stället för bakom. */
+.sheet-bg, .dialog-bg, .newpw-back { bottom: var(--kb, 0px) !important; }
+.kb-open .sheet, .kb-open .shop-sheet-bg .sheet.shop-card { padding-bottom: 14px; }
+.kb-open .layer { padding-bottom: 24px; }
 .tt-bg {
   position: absolute; left: 0; right: 0; top: 0; height: 340px; z-index: 0; pointer-events: none;
   opacity: .9;
@@ -218,7 +222,7 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 
 /* ---------- Bladen (filter, totalt värde) ---------- */
 .sheet-bg { position: fixed; inset: 0; z-index: 10; background: #000a; display: flex; align-items: flex-end; justify-content: center; animation: fade .15s; }
-.sheet { width: 100%; max-width: 640px; max-height: 80vh; overflow-y: auto; background: var(--surface); border-radius: 18px 18px 0 0; padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); animation: rise .2s ease-out; }
+.sheet { width: 100%; max-width: 640px; max-height: min(80vh, calc(100vh - var(--kb, 0px) - var(--head-h) - 8px)); overflow-y: auto; background: var(--surface); border-radius: 18px 18px 0 0; padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); animation: rise .2s ease-out; }
 .sheet h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sheet-head h2 { font-size: 17px; }
@@ -737,5 +741,5 @@ html[data-theme="is"] {
 /* Butikens ruta glider upp nedifrån när man trycker på en nål, så att man slipper rulla. */
 .shop-sheet-bg { background: transparent; pointer-events: none; }
 .shop-sheet-bg .sheet { pointer-events: auto; box-shadow: 0 -8px 30px #000c; }
-.shop-sheet-bg .sheet.shop-card { display: flex; max-height: 62vh; border-radius: 18px 18px 0 0; border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); gap: 8px; }
+.shop-sheet-bg .sheet.shop-card { display: flex; max-height: min(62vh, calc(100vh - var(--kb, 0px) - var(--head-h) - var(--tabbar-h) - 8px)); border-radius: 18px 18px 0 0; border: 0; border-top: 1px solid var(--line); background: var(--surface); padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); gap: 8px; }
 .pin.pin-sel { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px #fff) !important; z-index: 1000 !important; }
