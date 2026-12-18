@@ -188,10 +188,10 @@ export function scrollInView(el: Element | null | undefined, block: 'start' | 'c
 /** Se till att ett textfält syns ovanför tangentbordet. Scrollar bara de rutor och vyer som
  *  fältet ligger i (inte hela sidan, så menyn stannar kvar). Tar med en liten knapp under fältet
  *  (t.ex. "Spara anteckningen") om den får plats. */
-export function revealField(el: HTMLElement) {
+export function revealField(el: HTMLElement, kbTop = Infinity) {
   const vv = window.visualViewport;
   const visTop = vv ? vv.offsetTop : 0;
-  const visBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  const visBottom = Math.min(vv ? vv.offsetTop + vv.height : window.innerHeight, kbTop);
   const margin = 12;
   const r = el.getBoundingClientRect();
   let top = r.top;

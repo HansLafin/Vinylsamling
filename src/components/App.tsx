@@ -85,43 +85,76 @@ function Shell() {
     };
   }, []);
 
-  // Tangentbordet på iPhone lägger sig över sidan utan att göra den mindre. Vi mäter hur högt det är
-  // (--kb), krymper appen och rutorna så att de slutar ovanför det, och scrollar fram fältet man skriver i.
+  // Tangentbordet på iPhone lägger sig över sidan utan att göra den mindre. Vi räknar ut var
+  // tangentbordet börjar (--kb är dess höjd), krymper appen och rutorna så att de slutar ovanför det,
+  // och scrollar fram fältet man skriver i.
+  // Som hemskärmsapp rapporterar iPhone inte alltid tangentbordet (visualViewport krymper inte, eller
+  // bara lite), så på pekskärmar uppskattar vi då höjden: ungefär 45 % av skärmen stående.
   useEffect(() => {
     const vv = window.visualViewport;
-    if (!vv) return;
     const root = document.documentElement;
+    // Bara telefoner: en iPad med eget tangentbord ska inte krympa appen i onödan.
+    const touch = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
     const isField = (el: Element | null): el is HTMLElement =>
-      !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color)$/i.test((el as HTMLInputElement).type)) || (el as HTMLElement).isContentEditable);
+      !!el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color|hidden)$/i.test((el as HTMLInputElement).type)) || (el as HTMLElement).isContentEditable);
+    // Skärmens fulla höjd utan tangentbord, per läge (stående/liggande).
+    const full = { p: 0, l: 0 };
+    const mode = () => (window.innerWidth > window.innerHeight ? 'l' : 'p');
+    const remember = () => {
+      if (isField(document.activeElement)) return;
+      const m = mode();
+      full[m] = Math.max(full[m], window.innerHeight);
+    };
+    let kbNow = 0;
     const reveal = () => {
       const el = document.activeElement;
-      if (isField(el)) revealField(el);
+      if (isField(el)) revealField(el, window.innerHeight - kbNow);
     };
     let timers: number[] = [];
     const later = () => {
       timers.forEach(clearTimeout);
       // Tangentbordet glider upp under ungefär en tredjedels sekund, så vi kollar några gånger.
-      timers = [60, 260, 520].map((ms) => window.setTimeout(reveal, ms));
+      timers = [50, 200, 400, 700].map((ms) => window.setTimeout(reveal, ms));
     };
     const measure = () => {
-      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-      // Små skillnader (t.ex. adressfältet i Safari) räknas inte som tangentbord.
-      root.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
-      root.classList.toggle('kb-open', kb > 80);
-      if (kb > 80) later();
+      remember();
+      const h = window.innerHeight;
+      const visBottom = vv ? vv.offsetTop + vv.height : h;
+      let kbTop = visBottom;
+      const focused = isField(document.activeElement);
+      if (focused && touch) {
+        const m = mode();
+        const base = full[m] || h;
+        const guess = base * (m === 'p' ? 0.55 : 0.4);
+        // Om webbläsaren inte säger att tangentbordet är uppe använder vi uppskattningen.
+        if (h - visBottom < 120) kbTop = Math.min(kbTop, guess);
+      }
+      const kb = Math.max(0, Math.round(h - kbTop));
+      const open = focused && kb > 80;
+      kbNow = open ? kb : 0;
+      root.style.setProperty('--kb', kbNow + 'px');
+      root.classList.toggle('kb-open', open);
+      if (open) later();
     };
-    const onFocusIn = (e: FocusEvent) => {
-      if (isField(e.target as Element)) later();
+    let t = 0;
+    const soon = () => {
+      clearTimeout(t);
+      t = window.setTimeout(measure, 30);
     };
     measure();
-    vv.addEventListener('resize', measure);
-    vv.addEventListener('scroll', measure);
-    document.addEventListener('focusin', onFocusIn);
+    vv?.addEventListener('resize', measure);
+    vv?.addEventListener('scroll', measure);
+    window.addEventListener('resize', measure);
+    document.addEventListener('focusin', soon);
+    document.addEventListener('focusout', soon);
     return () => {
       timers.forEach(clearTimeout);
-      vv.removeEventListener('resize', measure);
-      vv.removeEventListener('scroll', measure);
-      document.removeEventListener('focusin', onFocusIn);
+      clearTimeout(t);
+      vv?.removeEventListener('resize', measure);
+      vv?.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+      document.removeEventListener('focusin', soon);
+      document.removeEventListener('focusout', soon);
     };
   }, []);
 
